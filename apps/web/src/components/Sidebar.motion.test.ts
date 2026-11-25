@@ -99,6 +99,7 @@ function fixture(rows: TestRow[]) {
   };
   const parent = {
     children: rows,
+    closest: () => null,
     visible: true,
     getClientRects: () => (parent.visible ? [{}] : []),
     ownerDocument: { defaultView: { matchMedia: () => media } },

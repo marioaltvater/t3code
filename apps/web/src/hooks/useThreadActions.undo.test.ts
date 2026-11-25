@@ -137,6 +137,7 @@ vi.mock("../state/use-atom-command", () => ({
   },
 }));
 vi.mock("../state/use-orchestration-command", () => ({
+  threadTriagePermitted: (environmentId: string) => !pinnedShells.denied.has(environmentId),
   useOrchestrationCommand: (command: unknown) => {
     switch (command) {
       case threadEnvironment.pin:
