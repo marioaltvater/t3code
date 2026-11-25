@@ -5,6 +5,7 @@
         "name": "@effect/language-service",
         "namespaceImportPackages": ["@effect/platform-node", "effect"],
         "effectFn": ["span", "inferred-span", "suggested-span"],
+        "includeSuggestionsInTsc": false,
         "diagnosticSeverity": {
           "abortControllerInEffect": "error",
           "runEffectInsideEffect": "error",
