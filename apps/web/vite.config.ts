@@ -130,7 +130,7 @@ const browserTestProject = {
       "pdfjs-dist",
       "sql.js",
       "tiff",
-      "@t3tools/client-runtime/work-log/embedded-scripts > unbash",
+      "@t3tools/client-runtime > unbash",
     ],
   },
   test: {
