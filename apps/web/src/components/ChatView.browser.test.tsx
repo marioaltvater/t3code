@@ -1141,7 +1141,11 @@ it("opening Settings without a page event closes the composer model picker and p
   await expect.element(search).not.toBeInTheDocument();
 
   await act(() => router.navigate({ to: "/draft/$draftId", params: { draftId } }));
-  await page.getByRole("button", { name: /^Permissions: / }).click();
+  const permissionsTrigger = document.querySelector<HTMLElement>(
+    '[data-composer-shortcut="composer.mode"]',
+  );
+  if (!permissionsTrigger) throw new Error("composer permissions trigger missing");
+  await userEvent.click(permissionsTrigger);
   // The modal Settings dialog aria-hides everything outside it, so match text, not role.
   const permissions = page.getByText("Allow commands and edits without prompts.").last();
   await expect.element(permissions).toBeVisible();

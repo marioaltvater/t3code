@@ -234,9 +234,9 @@ describe("timeline minimap previews", () => {
     const preview = resolveTimelineMinimapPreview({
       id: "turn-1",
       rowIndex: 0,
-      userText: `${linkStart}${pad}${linkEnd}🎉 the release build passed`,
-      assistantText: null,
+      userText: null,
+      assistantText: `${linkStart}${pad}${linkEnd}🎉 the release build passed`,
     });
-    expect(preview?.userText).toBe("Build log");
+    expect(preview?.assistantText).toBe("Build log");
   });
 });
