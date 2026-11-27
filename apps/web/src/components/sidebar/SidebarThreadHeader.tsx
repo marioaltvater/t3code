@@ -81,29 +81,28 @@ export function SidebarThreadHeader({
           className="min-w-0 flex-1"
         />
         {isSearching ? (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <span
-                  className="shrink-0 text-xs tabular-nums text-sidebar-muted-foreground"
-                  role="status"
-                  aria-label={
-                    activeResultExists
-                      ? gt("Result {index} of {count}", {
-                          index: activeSearchResultIndex + 1,
-                          count: searchResultCount,
-                        })
-                      : gt("{count} matching threads", { count: searchResultCount })
-                  }
-                />
-              }
-            >
-              {activeResultExists
-                ? `${activeSearchResultIndex + 1}/${searchResultCount}`
-                : gt("{count} results", { count: searchResultCount })}
-            </TooltipTrigger>
-            <TooltipPopup side="bottom">{gt("↑↓ navigate · Enter open · Esc clear")}</TooltipPopup>
-          </Tooltip>
+          <SharedTooltipTrigger
+            render={
+              <span
+                className="shrink-0 text-xs tabular-nums text-sidebar-muted-foreground"
+                role="status"
+                aria-label={
+                  activeResultExists
+                    ? gt("Result {index} of {count}", {
+                        index: activeSearchResultIndex + 1,
+                        count: searchResultCount,
+                      })
+                    : gt("{count} matching threads", { count: searchResultCount })
+                }
+              />
+            }
+            label={gt("↑↓ navigate · Enter open · Esc clear")}
+            side="bottom"
+          >
+            {activeResultExists
+              ? `${activeSearchResultIndex + 1}/${searchResultCount}`
+              : gt("{count} results", { count: searchResultCount })}
+          </SharedTooltipTrigger>
         ) : null}
         {isSearching ? (
           <Button

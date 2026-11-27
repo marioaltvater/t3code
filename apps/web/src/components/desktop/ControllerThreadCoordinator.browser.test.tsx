@@ -168,7 +168,7 @@ it.each([
   { input: "controller", shelf: "chiefOfStaff", target: "chief" },
   { input: "keyboard", shelf: "chiefOfStaff", target: "chief" },
 ])(
-  "clears selection and anchors $input navigation to $shelf, preserving it for vacant slots",
+  "clears selection and navigates with $input to $shelf, preserving selection for vacant slots",
   async ({ input, shelf, target }) => {
     setup();
     fixture.threads = [thread("active"), thread("chief", { pinnedAt: "2026-10-22T00:00:00Z" })];
@@ -206,7 +206,7 @@ it.each([
     });
     expect(screen.router!.state.location.pathname).toBe(`/test-environment/${target}`);
     expect(useThreadSelectionStore.getState().selectedThreadKeys.size).toBe(0);
-    expect(useThreadSelectionStore.getState().anchorThreadKey).toBe(`test-environment:${target}`);
+    expect(useThreadSelectionStore.getState().anchorThreadKey).toBeNull();
   },
 );
 

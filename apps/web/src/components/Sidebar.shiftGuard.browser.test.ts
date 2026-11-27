@@ -65,14 +65,14 @@ describe("sidebar shift guard", () => {
   it("guards an inner row shifting inside an unchanged personal section", async () => {
     await using screen = await render(null);
     using list = mountList(screen.container, ["A", "B", "C"], true);
-    using _clock = fakeTimers();
+    using clock = manualClock();
 
     list.remove("A");
     list.guard.update();
     await userEvent.click(list.button("B"));
     expect(list.pressed).toEqual([]);
 
-    vi.advanceTimersByTime(500);
+    clock.advance(500);
     await userEvent.click(list.button("B"));
     expect(list.pressed).toEqual(["B"]);
   });

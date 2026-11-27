@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import appCss from "../index.css?inline";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
@@ -582,3 +584,45 @@ describe("sidebar settled pagination", () => {
     expect(screen.container.querySelectorAll("[data-thread-item]")).toHaveLength(loadedRows);
   });
 });
+
+it.each([
+  { count: 3, status: "Result 1 of 3", text: "1/3" },
+  { count: 0, status: "0 matching threads", text: "0 results" },
+])(
+  "keeps thread search usable with $count results and after clearing",
+  async ({ count, status, text }) => {
+    function SearchHeader() {
+      const [query, setQuery] = useState("");
+      return (
+        <SidebarThreadHeader
+          hasProjects={false}
+          projectScope={null}
+          onNewThread={() => {}}
+          newThreadDisabled={false}
+          newThreadShortcutLabel={null}
+          newThreadInProjectShortcutLabel={null}
+          showNewThreadInProjectHint={false}
+          searchInputRef={{ current: null }}
+          searchQuery={query}
+          onSearchQueryChange={setQuery}
+          onSearchKeyDown={() => {}}
+          isSearching={query.length > 0}
+          searchResultCount={count}
+          activeSearchResultIndex={0}
+          onClearSearch={() => setQuery("")}
+        />
+      );
+    }
+    await using screen = await render(
+      <SidebarProvider>
+        <SearchHeader />
+      </SidebarProvider>,
+    );
+    const search = screen.getByRole("combobox", { name: "Search threads" });
+    await userEvent.fill(search, "review");
+    await expect.element(screen.getByRole("status", { name: status })).toHaveTextContent(text);
+    await userEvent.click(screen.getByRole("button", { name: "Clear thread search" }));
+    await expect.element(search).toHaveValue("");
+    await expect.element(screen.getByRole("status", { name: status })).not.toBeInTheDocument();
+  },
+);
