@@ -195,8 +195,8 @@ export function AssistantSelectionToolbar({
     <Button
       ref={toolbarRef}
       type="button"
-      size="xs"
-      variant="glass"
+      size="sm-pill"
+      variant="inverted"
       disabled={tooLong}
       aria-label={tooLong ? gt("Selection is too long to cite") : gt("Cite selection in composer")}
       className="fixed z-50 max-w-[calc(100vw-1rem)]"

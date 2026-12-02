@@ -28,7 +28,9 @@ export function resolvePreviewAnnotationImage(input: {
     input.previewImages.find(
       (image) => image.name === `preview-annotation-${input.record.annotationId}.png`,
     ) ??
-    input.previewImages[input.annotationRecordIds.indexOf(input.record.contextId)] ??
+    (input.previewImages.length === input.annotationRecordIds.length
+      ? input.previewImages[input.annotationRecordIds.indexOf(input.record.contextId)]
+      : undefined) ??
     null
   );
 }

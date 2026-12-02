@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Camera,
   ExternalLink,
+  Monitor,
   MousePointerClick,
   PictureInPicture2,
 } from "lucide-react";
@@ -17,6 +18,7 @@ import {
 import { T, useGT } from "gt-react";
 
 import { Button } from "~/components/ui/button";
+import { Kbd } from "~/components/ui/kbd";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 import { Tooltip, TooltipTrigger } from "~/components/ui/tooltip";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
@@ -43,10 +45,11 @@ interface Props {
   onPictureInPicture?: (() => void) | undefined;
   pictureInPicture?: boolean | undefined;
   pictureInPictureDisabled?: boolean | undefined;
-  onPickElement?: (() => void) | undefined;
+  onPickElement: () => void;
+  openOnDevice: boolean;
   pickActive?: boolean | undefined;
-  pickDisabled?: boolean | undefined;
   pickDisabledReason?: string | undefined;
+  pickShortcutLabel: string | null;
   trailingActions?: ReactNode;
   leadingActions?: ReactNode;
 }
@@ -74,15 +77,28 @@ export function PreviewChromeRow({
   pictureInPicture,
   pictureInPictureDisabled,
   onPickElement,
+  openOnDevice,
   pickActive,
-  pickDisabled,
   pickDisabledReason,
+  pickShortcutLabel,
   trailingActions,
   leadingActions,
 }: Props) {
   const gt = useGT();
   const [draft, setDraft] = useState(url);
   const [inputFocused, setInputFocused] = useState(false);
+  const pickLabel = openOnDevice
+    ? gt("Open on this device")
+    : pickActive
+      ? gt("Cancel annotation")
+      : gt("Annotate preview");
+  const pickHint =
+    pickDisabledReason ??
+    (openOnDevice
+      ? gt("Open this address in a new local tab to annotate it. The streamed tab stays open.")
+      : pickActive
+        ? gt("Cancel annotation (Esc)")
+        : gt("Click to add a comment or drag to select an area."));
 
   const submit = (event?: FormEvent | KeyboardEvent) => {
     event?.preventDefault();
@@ -93,7 +109,7 @@ export function PreviewChromeRow({
   };
 
   return (
-    <div className="relative">
+    <div className="@container/browser-toolbar relative">
       <form
         onSubmit={submit}
         className="flex h-10 min-h-10 shrink-0 items-center gap-1 border-b border-border/60 bg-background px-2 in-data-[preview-panel-mode=inline]:mb-3 in-data-[preview-panel-mode=inline]:h-7 in-data-[preview-panel-mode=inline]:min-h-7 in-data-[preview-panel-mode=inline]:border-b-transparent"
@@ -226,30 +242,45 @@ export function PreviewChromeRow({
           ) : null}
         </InputGroup>
 
-        {onPickElement ? (
-          <SharedTooltipTrigger
-            render={
-              <Button
-                variant={pickActive ? "secondary" : "ghost"}
-                size="icon-xs"
-                onClick={onPickElement}
-                disabled={pickDisabled}
-                aria-label={pickActive ? gt("Cancel annotation") : gt("Annotate preview")}
-                aria-pressed={pickActive ? "true" : "false"}
-                type="button"
-              />
-            }
-            label={
-              pickDisabled && pickDisabledReason
-                ? pickDisabledReason
-                : pickActive
-                  ? gt("Cancel annotation (Esc)")
-                  : gt("Annotate elements, regions, and drawings")
+        <SharedTooltipTrigger
+          render={
+            <Button
+              variant={pickActive ? "secondary" : "ghost"}
+              size="xs"
+              onClick={pickDisabledReason ? undefined : onPickElement}
+              aria-disabled={pickDisabledReason ? true : undefined}
+              aria-description={pickHint}
+              aria-label={pickLabel}
+              aria-pressed={openOnDevice ? undefined : Boolean(pickActive)}
+              type="button"
+            />
+          }
+          label={
+            <span className="inline-flex items-center gap-2">
+              {pickHint}
+              {!openOnDevice && !pickDisabledReason && !pickActive && pickShortcutLabel ? (
+                <Kbd>{pickShortcutLabel}</Kbd>
+              ) : null}
+            </span>
+          }
+        >
+          {openOnDevice ? (
+            <Monitor />
+          ) : (
+            <MousePointerClick className={cn(pickActive && "text-primary")} />
+          )}
+          <span
+            className={
+              openOnDevice
+                ? "@max-[20rem]/browser-toolbar:sr-only"
+                : "@max-[26rem]/browser-toolbar:sr-only"
             }
           >
-            <MousePointerClick className={cn(pickActive && "text-primary")} />
-          </SharedTooltipTrigger>
-        ) : null}
+            {openOnDevice || pickActive
+              ? pickLabel
+              : gt("Annotate", { $context: "button to annotate a browser page" })}
+          </span>
+        </SharedTooltipTrigger>
         {onCapture ? (
           <SharedTooltipTrigger
             render={

@@ -46,6 +46,10 @@ In the model picker, use `Left`/`Shift+Tab` to move to the provider list, `Right
 
 Remap under **Copy Link or Thread** and **Copy Number** in **Settings → Keybindings**.
 
+## Annotate a browser page
+
+Press `mod+alt+m` in a desktop browser tab, or use **Annotate** on its toolbar if the page handles the shortcut. Rebind `preview.annotate` under **Settings → Keybindings → Preview: Annotate Page**.
+
 ## Find
 
 - **Current thread** (`chat.find`, default `mod+f` outside terminals/previews): Searches all messages and plans in the thread (requires an up-to-date server). Use `Enter` / `Shift+Enter` to step through matches and `Esc` to close.

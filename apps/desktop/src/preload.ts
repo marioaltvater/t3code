@@ -1,7 +1,6 @@
 import type {
   DesktopBridge,
   DesktopControllerEvent,
-  DesktopPreviewAnnotationVoiceEvent,
   DesktopPreviewFindResultEvent,
   DesktopPreviewOpenLinkEvent,
   DesktopPreviewPointerEvent,
@@ -304,9 +303,14 @@ contextBridge.exposeInMainWorld("desktopBridge", {
     },
   },
   onMenuAction: (listener) => {
-    const wrappedListener = (_event: Electron.IpcRendererEvent, action: unknown) => {
+    const wrappedListener = (
+      _event: Electron.IpcRendererEvent,
+      action: unknown,
+      tabId?: unknown,
+    ) => {
       if (typeof action !== "string") return;
-      listener(action);
+      if (typeof tabId === "string") listener(action, tabId);
+      else listener(action);
     };
 
     ipcRenderer.on(IpcChannels.MENU_ACTION_CHANNEL, wrappedListener);
@@ -504,25 +508,7 @@ contextBridge.exposeInMainWorld("desktopBridge", {
     },
     setAnnotationTheme: (theme) =>
       ipcRenderer.invoke(IpcChannels.PREVIEW_SET_ANNOTATION_THEME_CHANNEL, { theme }),
-    setAnnotationSendEnabled: (tabId, enabled) =>
-      ipcRenderer.invoke(IpcChannels.PREVIEW_SET_ANNOTATION_SEND_ENABLED_CHANNEL, {
-        tabId,
-        enabled,
-      }),
-    annotationVoice: {
-      onEvent: (listener) => {
-        const onEvent = (_event: Electron.IpcRendererEvent, tabId: string, value: unknown) => {
-          if (typeof tabId !== "string" || typeof value !== "object" || value === null) return;
-          listener(tabId, value as DesktopPreviewAnnotationVoiceEvent);
-        };
-        ipcRenderer.on(IpcChannels.PREVIEW_ANNOTATION_VOICE_EVENT_CHANNEL, onEvent);
-        return () => ipcRenderer.off(IpcChannels.PREVIEW_ANNOTATION_VOICE_EVENT_CHANNEL, onEvent);
-      },
-      update: (state) =>
-        ipcRenderer.invoke(IpcChannels.PREVIEW_ANNOTATION_VOICE_STATE_CHANNEL, state),
-    },
-    pickElement: (tabId, voice) =>
-      ipcRenderer.invoke(IpcChannels.PREVIEW_PICK_ELEMENT_CHANNEL, { tabId, voice }),
+    pickElement: (tabId) => ipcRenderer.invoke(IpcChannels.PREVIEW_PICK_ELEMENT_CHANNEL, { tabId }),
     cancelPickElement: (tabId) =>
       ipcRenderer.invoke(IpcChannels.PREVIEW_CANCEL_PICK_ELEMENT_CHANNEL, { tabId }),
     captureScreenshot: (tabId) =>

@@ -2,8 +2,6 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m } from "~/i18n/messages";
 import { useAtomValue } from "@effect/atom-react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { settlePromise } from "@t3tools/client-runtime/state/runtime";
-import type { DesktopPreviewAnnotationVoiceConfig } from "@t3tools/contracts";
 import { previewStreamDownloadUrl } from "@t3tools/client-runtime/preview/server-browser-stream";
 import {
   isAtomCommandInterrupted,
@@ -20,6 +18,7 @@ import {
   PREVIEW_ZOOM_LEVELS,
   type PreviewAdjustInput,
 } from "@t3tools/contracts";
+import { preserveShortcutInTextField } from "@t3tools/shared/keybindingMatching";
 import {
   normalizePreviewUrl,
   isPreviewUrlNormalizationError,
@@ -28,7 +27,7 @@ import {
   resolveSearchUrlTemplate,
 } from "@t3tools/shared/preview";
 import { msg, T, useGT, useMessages } from "gt-react";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 
 import {
   BROWSER_HISTORY_MAX_ENTRIES_PER_PROJECT,
@@ -66,11 +65,13 @@ import {
 } from "~/previewMiniPlayerStore";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 import { useRightPanelStore } from "~/rightPanelStore";
+import { isEditableFocused } from "~/lib/editableFocus";
+import { surfaceShortcutBlockedByPopup } from "~/lib/surfaceShortcutKey";
+import { registerCommands } from "~/shortcuts/dispatcher";
 
-import { effectiveShortcutsForCommand, shortcutLabelForCommand } from "~/keybindings";
-import { randomUUID } from "~/lib/utils";
+import { shortcutLabelForCommand } from "~/keybindings";
 import { primaryServerKeybindingsAtom } from "~/state/server";
-import { PreviewAnnotationSpeech } from "./PreviewAnnotationSpeech";
+import { PreviewAnnotationComposer, type AnnotationReview } from "./PreviewAnnotationComposer";
 import { previewBridge } from "./previewBridge";
 import { subscribePreviewAction } from "./previewActionBus";
 import { closePreviewSession } from "./closePreviewSession";
@@ -99,6 +100,8 @@ import { Badge } from "~/components/ui/badge";
 import { BrowserSurfaceSlot } from "~/browser/BrowserSurfaceSlot";
 import {
   alternatePreviewRuntime,
+  nativeAnnotationDisabledReason,
+  previewPageNavigation,
   useDesktopLoadsLoopback,
   useRendersServerTabNatively,
 } from "~/browser/previewRuntime";
@@ -201,9 +204,12 @@ export function PreviewView({
     useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope) &&
     Boolean(onSendAnnotation);
   const activeRecordingTabIds = useActiveBrowserRecordingTabIds();
-  const pickActiveRef = useRef<{ cancelled: boolean } | null>(null);
-  const [annotationVoice, setAnnotationVoice] =
-    useState<DesktopPreviewAnnotationVoiceConfig | null>(null);
+  const pickActiveRef = useRef<{
+    tabId: string;
+    focus: HTMLElement | null;
+    reviewId: string | null;
+  } | null>(null);
+  const [review, setReview] = useState<AnnotationReview | null>(null);
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const previewState = useThreadPreviewState(threadRef);
   const recentHistoryEntries = useThreadRecentHistory(
@@ -214,7 +220,7 @@ export function PreviewView({
     selectThreadPreviewMiniPlayerTabId(state.byThreadKey, threadRef),
   );
   const addPreviewAnnotation = useComposerDraftStore((store) => store.addPreviewAnnotation);
-  const addImage = useComposerDraftStore((store) => store.addImage);
+  const addImages = useComposerDraftStore((store) => store.addImages);
   const environmentHttpBaseUrl = useEnvironmentHttpBaseUrl(threadRef.environmentId);
   const open = useAtomCommand(previewEnvironment.open);
   const closePreview = useAtomCommand(previewEnvironment.close, "preview close");
@@ -263,12 +269,7 @@ export function PreviewView({
   const desktopOverlay =
     tabId && !isServerTab ? (previewState.desktopByTabId[tabId] ?? null) : null;
   const layoutZoomFactor = useBrowserLayoutZoomFactor(desktopOverlay?.zoomFactor ?? 1);
-  // A new Electron tab is Idle until its first URL commits, while the server already has it Loading.
-  const desktopNavStatus =
-    !serverOwnsRendering && desktopOverlay?.navStatus._tag !== "Idle"
-      ? desktopOverlay?.navStatus
-      : undefined;
-  const navStatus = desktopNavStatus ?? snapshot?.navStatus ?? { _tag: "Idle" as const };
+  const navStatus = previewPageNavigation(snapshot, desktopOverlay);
   const url = navStatus._tag === "Idle" ? "" : navStatus.url;
   const pinnedPages = usePinnedBrowserPages(threadRef);
   const pinPage = pinnedPageFromSnapshot(snapshot);
@@ -486,14 +487,32 @@ export function PreviewView({
     desktopLoadsLoopback,
     snapshot,
   );
+  const [openingLocally, setOpeningLocally] = useState(false);
   const moveLabel =
     moveTarget === "server"
       ? environmentLabel === null
         ? gt("Open in the environment's browser")
         : gt("Open in {environment}''s browser", { environment: environmentLabel })
-      : gt("Open on this computer");
+      : gt("Open on this device");
+  const openOnDevice = isServerTab && previewBridge !== null;
+  function annotationDisabledReason() {
+    if (!previewBridge) return gt("Annotation requires a tab loaded in the T3 Code desktop app.");
+    if (!snapshot) return gt("Open a page to annotate it.");
+    if (!openOnDevice) {
+      const reason = nativeAnnotationDisabledReason(navStatus, desktopOverlay);
+      return reason === null ? undefined : messages(reason);
+    }
+    if (showEmptyState) return gt("Open a page to annotate it.");
+    if (openingLocally) return gt("Opening a local tab…");
+    if (moveTarget === "desktop") return undefined;
+    return desktopLoadsLoopback
+      ? gt("This environment cannot open a local copy of this tab.")
+      : gt("Opening this address locally requires the environment's Preview tunnel.");
+  }
+  const pickDisabledReason = annotationDisabledReason();
   const handleMoveTab = async () => {
-    if (!moveTarget || !tabId || !snapshot) return;
+    if (!moveTarget || !tabId || !snapshot || openingLocally) return;
+    if (moveTarget === "desktop") setOpeningLocally(true);
     const result = await openPreviewSession({
       openPreview: open,
       threadRef,
@@ -509,18 +528,21 @@ export function PreviewView({
       ...(snapshot.profileId === undefined ? {} : { profileId: snapshot.profileId }),
       runtime: moveTarget,
     });
+    if (moveTarget === "desktop") setOpeningLocally(false);
     if (result._tag === "Failure") {
       if (isAtomCommandInterrupted(result)) return;
       const error = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: gt("Unable to move the browser tab"),
+        title: gt("Unable to open the browser tab"),
         description: thrownErrorMessage(error, m) ?? gt("An error occurred."),
       });
       return;
     }
     useRightPanelStore.getState().openBrowser(threadRef, result.value.tabId);
-    await closePreviewSession({ closePreview, snapshot, tabId, threadRef });
+    if (moveTarget === "server") {
+      await closePreviewSession({ closePreview, snapshot, tabId, threadRef });
+    }
   };
 
   const handlePictureInPicture = () => {
@@ -829,133 +851,133 @@ export function PreviewView({
     );
   };
 
+  const finishAnnotation = (restoreFocus: boolean) => {
+    const session = pickActiveRef.current;
+    if (!session) return;
+    pickActiveRef.current = null;
+    setPickActive(false);
+    setReview(null);
+    void previewBridge?.cancelPickElement(session.tabId).catch(() => undefined);
+    if (restoreFocus && session.focus?.isConnected) session.focus.focus({ preventScroll: true });
+  };
+
+  const pickTarget = async (session: NonNullable<typeof pickActiveRef.current>) => {
+    if (!previewBridge) return;
+    focusPreviewWebview(session.tabId);
+    try {
+      const result = await previewBridge.pickElement(session.tabId);
+      if (pickActiveRef.current !== session) return;
+      if (!result) {
+        finishAnnotation(true);
+        return;
+      }
+      const { annotation } = result;
+      const capture = capturePreviewAnnotationScreenshot(annotation);
+      const crop =
+        capture.status === "captured" && annotation.screenshot
+          ? {
+              type: "image" as const,
+              id: annotation.id,
+              name: capture.file.name,
+              mimeType: capture.file.type,
+              sizeBytes: capture.file.size,
+              previewUrl: annotation.screenshot.dataUrl,
+              file: capture.file,
+            }
+          : null;
+      if (crop) await readComposerImageBytes(crop.file);
+      if (pickActiveRef.current !== session) return;
+      session.reviewId = annotation.id;
+      setReview({
+        annotation,
+        crop,
+        cropFailed: Boolean(result.screenshotFailed) || capture.status === "failed",
+      });
+    } catch (error) {
+      if (pickActiveRef.current !== session) return;
+      finishAnnotation(true);
+      toastManager.add({
+        type: "error",
+        title: gt("Could not start annotation"),
+        description: thrownErrorMessage(error, m) ?? gt("An error occurred."),
+      });
+    }
+  };
   const handlePickElement = () => {
     if (!previewBridge || !runtimeTabId) return;
     if (pickActiveRef.current) {
-      pickActiveRef.current.cancelled = true;
-      void previewBridge.cancelPickElement(runtimeTabId).catch(() => undefined);
+      finishAnnotation(true);
       return;
     }
-    // Capture app focus before main moves it into guest webContents.
-    const previouslyFocused =
-      typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null;
-    const pickRequest = { cancelled: false };
-    let submitted = false;
-    pickActiveRef.current = pickRequest;
+    const session = {
+      tabId: runtimeTabId,
+      reviewId: null,
+      focus: document.activeElement instanceof HTMLElement ? document.activeElement : null,
+    };
+    pickActiveRef.current = session;
     setPickActive(true);
-    // The guest learns only the dictation chords, never the whole keybinding config.
-    const voice: DesktopPreviewAnnotationVoiceConfig = {
-      sessionId: randomUUID(),
-      shortcuts: effectiveShortcutsForCommand(keybindings, "composer.dictation", {
-        context: { previewFocus: true, previewOpen: true, editableFocus: true },
-      }),
-    };
-    setAnnotationVoice(voice);
-    const finishPick = () => {
-      const isCurrentPick = pickActiveRef.current === pickRequest;
-      if (isCurrentPick) {
-        pickActiveRef.current = null;
-        setPickActive(false);
-        setAnnotationVoice(null);
-      }
-      if (
-        (isCurrentPick || submitted) &&
-        previouslyFocused &&
-        previouslyFocused.isConnected &&
-        typeof previouslyFocused.focus === "function"
-      ) {
-        try {
-          previouslyFocused.focus({ preventScroll: true });
-        } catch {}
-      }
-    };
-    const bridge = previewBridge;
-    void settlePromise(async () => {
-      await bridge.setAnnotationSendEnabled(
-        runtimeTabId,
-        Boolean(onSendAnnotation) &&
-          readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope),
-      );
-      if (pickRequest.cancelled) return;
-      // Main's WebContents.focus() cannot move the embedder's DOM focus into a guest, so key
-      // presses would stay in the app; only focusing the <webview> element hands them to the page.
-      focusPreviewWebview(runtimeTabId);
-      const result = await bridge.pickElement(runtimeTabId, voice);
-      if (!result || pickRequest.cancelled) return;
-      // The accepted pick must survive further clicks, tab changes, and unmount; stop cancellation here.
-      if (pickActiveRef.current === pickRequest) {
-        pickActiveRef.current = null;
-        setPickActive(false);
-        setAnnotationVoice(null);
-        submitted = true;
-      }
-      const { annotation: picked, submission, screenshotFailed = false } = result;
-      // Send annotations even if the optional crop fails or stalls; drop failed screenshots so prompts cannot
-      // claim an attachment.
-      const capture = capturePreviewAnnotationScreenshot(picked);
-      const cropDropped = screenshotFailed || capture.status === "failed";
-      const annotation = capture.status === "failed" ? { ...picked, screenshot: null } : picked;
-      if (capture.status === "captured") await readComposerImageBytes(capture.file);
-      addPreviewAnnotation(threadRef, annotation);
-      if (cropDropped) {
-        toastManager.add(
-          stackedThreadToast({
-            type: "error",
-            title: gt("Could not capture the picked element"),
-            description: gt("The annotation was kept without the screenshot."),
-          }),
-        );
-      }
-      const screenshotFile = capture.status === "captured" ? capture.file : null;
-      const image =
-        screenshotFile && annotation.screenshot
-          ? ({
-              type: "image",
-              id: annotation.id,
-              name: screenshotFile.name,
-              mimeType: screenshotFile.type,
-              sizeBytes: screenshotFile.size,
-              previewUrl: annotation.screenshot.dataUrl,
-              file: screenshotFile,
-            } satisfies ComposerImageAttachment)
-          : null;
-      if (image) {
-        addImage(threadRef, image);
-      }
-      if (
-        submission === "send" &&
-        readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope)
-      ) {
-        onSendAnnotation?.(annotation, image);
-      }
-    }).then(finishPick);
+    void pickTarget(session);
   };
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the preview bridge whether an element pick may send annotations
-  useEffect(() => {
-    if (!pickActive || !previewBridge || !runtimeTabId) return;
-    void previewBridge
-      .setAnnotationSendEnabled(runtimeTabId, canSendAnnotation)
-      .catch(() => undefined);
-  }, [canSendAnnotation, pickActive, runtimeTabId]);
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels an in-progress element pick on the preview bridge when the tab changes or on unmount
-  useEffect(() => {
+  const submitAnnotation = (
+    annotation: PreviewAnnotationPayload,
+    images: ComposerImageAttachment[],
+    send: boolean,
+  ) => {
+    const session = pickActiveRef.current;
+    if (!session || session.tabId !== runtimeTabId || session.reviewId !== annotation.id) return;
+    session.reviewId = null;
+    addImages(threadRef, images, { allowDuplicates: true });
+    addPreviewAnnotation(threadRef, annotation);
+    setReview(null);
+    if (send) {
+      finishAnnotation(false);
+      if (readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope))
+        onSendAnnotation?.(annotation, images.find((image) => image.id === annotation.id) ?? null);
+    } else {
+      void pickTarget(session);
+    }
+  };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a hidden, navigated or replaced guest cannot complete a pick into its successor
+  useLayoutEffect(() => {
     return () => {
-      if (!pickActiveRef.current) return;
-      pickActiveRef.current.cancelled = true;
+      const session = pickActiveRef.current;
+      if (!session) return;
       pickActiveRef.current = null;
-      if (previewBridge && runtimeTabId) {
-        void previewBridge.cancelPickElement(runtimeTabId).catch(() => undefined);
-      }
+      setReview(null);
       setPickActive(false);
-      setAnnotationVoice(null);
+      void previewBridge?.cancelPickElement(session.tabId).catch(() => undefined);
     };
-  }, [runtimeTabId]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- each navigation, tab or visibility change ends the current guest's pick
+  }, [runtimeTabId, url, visible, loading]);
 
   // Subscribe only while visible; ChatView always owns URL-aware toggle-panel handling.
+  const onAnnotateShortcut = useEffectEvent((event?: KeyboardEvent, sourceTabId?: string) => {
+    if (
+      !visible ||
+      !runtimeTabId ||
+      openOnDevice ||
+      pickDisabledReason ||
+      pickActive ||
+      (sourceTabId !== undefined && sourceTabId !== runtimeTabId) ||
+      event?.isComposing ||
+      event?.keyCode === 229 ||
+      (event && preserveShortcutInTextField(event) && isEditableFocused(event.target)) ||
+      urlInputRef.current?.closest('[inert], [aria-hidden="true"]') ||
+      surfaceShortcutBlockedByPopup() ||
+      document.querySelector("[data-app-modal], [data-command-palette]")
+    )
+      return false;
+    event?.preventDefault();
+    event?.stopPropagation();
+    if (!event?.repeat) handlePickElement();
+    return true;
+  });
   const onPreviewAction = useEffectEvent(
     (action: Parameters<Parameters<typeof subscribePreviewAction>[0]>[0]) => {
+      if (typeof action === "object") {
+        onAnnotateShortcut(undefined, action.annotateTabId);
+        return;
+      }
       switch (action) {
         case "refresh":
           handleRefresh();
@@ -989,10 +1011,15 @@ export function PreviewView({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to preview and desktop menu actions while the view is visible
   useEffect(() => {
     if (!visible) return;
+    const unregisterKeys = registerCommands(
+      { "preview.annotate": (event) => onAnnotateShortcut(event) },
+      { context: () => ({ previewOpen: true, rightPanelOpen: true }) },
+    );
     const unsubscribeAction = subscribePreviewAction((action) => onPreviewAction(action));
     // A focused page swallows its own keydowns, so the desktop forwards these
     // shortcuts from the guest as menu actions instead.
-    const unsubscribeMenu = window.desktopBridge?.onMenuAction((action) => {
+    const unsubscribeMenu = window.desktopBridge?.onMenuAction((action, sourceTabId) => {
+      if (action === "preview.annotate" && sourceTabId) onAnnotateShortcut(undefined, sourceTabId);
       if (action === "preview.focusUrl") onPreviewAction("focus-url");
       if (action === "preview.zoomIn") onPreviewAction("zoom-in");
       if (action === "preview.zoomOut") onPreviewAction("zoom-out");
@@ -1000,6 +1027,7 @@ export function PreviewView({
       if (action === "preview.find") onPreviewAction("find");
     });
     return () => {
+      unregisterKeys();
       unsubscribeAction();
       unsubscribeMenu?.();
     };
@@ -1010,6 +1038,27 @@ export function PreviewView({
   );
   const pageOverlays = (
     <>
+      {pickActive && review && runtimeTabId ? (
+        <PreviewAnnotationComposer
+          key={review.annotation.id}
+          review={review}
+          threadRef={threadRef}
+          tabId={runtimeTabId}
+          zoomFactor={layoutZoomFactor}
+          canSend={canSendAnnotation}
+          onSubmit={submitAnnotation}
+          onCancel={() => finishAnnotation(true)}
+        />
+      ) : pickActive ? (
+        <div className="pointer-events-none absolute inset-x-0 top-2 z-40 flex justify-center px-2">
+          <div
+            role="status"
+            className="max-w-full rounded-xl border border-border bg-popover px-3 py-1.5 text-center text-xs text-popover-foreground shadow-md"
+          >
+            <T>Click to pin or drag an area. ↑ ↓ select an element. Hold Space to use the page.</T>
+          </div>
+        </div>
+      ) : null}
       {runtimeTabId &&
       desktopOverlay &&
       !showEmptyState &&
@@ -1038,15 +1087,6 @@ export function PreviewView({
       data-thread-key={scopedThreadKey(threadRef)}
       data-preview-view
     >
-      {pickActive && runtimeTabId && annotationVoice ? (
-        <PreviewAnnotationSpeech
-          key={annotationVoice.sessionId}
-          threadRef={threadRef}
-          tabId={runtimeTabId}
-          config={annotationVoice}
-          keybindings={keybindings}
-        />
-      ) : null}
       <PreviewChromeRow
         url={url}
         loading={loading || serverStreamPending}
@@ -1071,14 +1111,13 @@ export function PreviewView({
         pictureInPictureDisabled={
           isUnreachable || (!isServerTab && !desktopOverlay?.hasWebContents)
         }
-        onPickElement={previewBridge && tabId && !isServerTab ? handlePickElement : undefined}
+        onPickElement={openOnDevice ? () => void handleMoveTab() : handlePickElement}
+        openOnDevice={openOnDevice}
         pickActive={pickActive}
-        pickDisabled={!tabId || isUnreachable}
-        pickDisabledReason={
-          isUnreachable
-            ? gt("Page didn't load. Pick is unavailable until the page renders")
-            : undefined
-        }
+        pickDisabledReason={pickActive ? undefined : pickDisabledReason}
+        pickShortcutLabel={shortcutLabelForCommand(keybindings, "preview.annotate", {
+          context: { previewFocus: true, previewOpen: true, rightPanelOpen: true },
+        })}
         leadingActions={
           activeProfileId !== browserDefaults.profileId ? (
             <SharedTooltipTrigger

@@ -2,14 +2,11 @@
 import * as NodeFSP from "node:fs/promises";
 import * as NodeZlib from "node:zlib";
 import {
-  DesktopPreviewAnnotationVoiceEventSchema,
   DesktopPreviewRecordingInputSchema,
   DESKTOP_PREVIEW_RECORDING_CAPTURE_TRIGGER,
 } from "@t3tools/contracts";
 import type {
   DesktopPreviewAnnotationTheme,
-  DesktopPreviewAnnotationVoiceConfig,
-  DesktopPreviewAnnotationVoiceState,
   DesktopPreviewColorScheme,
   DesktopPreviewFavicon,
   DesktopPreviewFindResultEvent,
@@ -17,7 +14,7 @@ import type {
   DesktopPreviewPointerEvent,
   PreviewAnnotationPayload,
   PreviewAnnotationRect,
-  PreviewAnnotationSubmissionResult,
+  PreviewAnnotationCaptureResult,
   DesktopPreviewRecordingArtifact,
   DesktopPreviewRecordingFrame,
   DesktopPreviewRecordingInputEvent,
@@ -66,24 +63,18 @@ import { msg } from "gt-i18n";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import { m } from "../i18n/messages.ts";
 import * as DesktopRendererHistory from "../telemetry/DesktopRendererHistory.ts";
-import {
-  MENU_ACTION_CHANNEL,
-  PREVIEW_ANNOTATION_VOICE_EVENT_CHANNEL,
-  PREVIEW_PICTURE_IN_PICTURE_FRAME_CHANNEL,
-} from "../ipc/channels.ts";
+import { MENU_ACTION_CHANNEL, PREVIEW_PICTURE_IN_PICTURE_FRAME_CHANNEL } from "../ipc/channels.ts";
 import * as DesktopBrowserHost from "./DesktopBrowserHost.ts";
 import * as PreviewPasskeys from "./Passkeys.ts";
 import * as BrowserSession from "./BrowserSession.ts";
 import {
   ANNOTATION_CAPTURED_CHANNEL,
-  ANNOTATION_SEND_ENABLED_CHANNEL,
-  ANNOTATION_VOICE_EVENT_CHANNEL,
-  ANNOTATION_VOICE_STATE_CHANNEL,
   ANNOTATION_THEME_CHANNEL,
   CANCEL_PICK_CHANNEL,
   ELEMENT_PICKED_CHANNEL,
   HUMAN_INPUT_CHANNEL,
   PAGE_UNHANDLED_SHORTCUT_CHANNEL,
+  PAGE_SHORTCUTS_CHANNEL,
   RECORDING_CURSOR_CHANNEL,
   RECORDING_INPUT_CHANNEL,
   RECORDING_CONTROLLER_CHANNEL,
@@ -415,13 +406,8 @@ interface PendingRecording {
 }
 
 interface PickSession {
-  readonly voiceSessionId?: string | undefined;
   readonly cancel: Effect.Effect<void>;
 }
-
-const decodeAnnotationVoiceEvent = Schema.decodeUnknownOption(
-  DesktopPreviewAnnotationVoiceEventSchema,
-);
 
 interface BrowserControlSession {
   readonly webContentsId: number;
@@ -448,6 +434,7 @@ type FindResultListener = (event: DesktopPreviewFindResultEvent) => Effect.Effec
 
 const PAGE_FIRST_FORWARDED_COMMANDS: ReadonlySet<PreviewForwardedShortcut["command"]> = new Set([
   "preview.find",
+  "preview.annotate",
   "preview.zoomIn",
   "preview.zoomOut",
   "preview.resetZoom",
@@ -579,7 +566,6 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
 
   let forwardedShortcuts: ReadonlyArray<PreviewForwardedShortcut> = [];
   const annotationThemeRef = yield* Ref.make(DEFAULT_ANNOTATION_THEME);
-  const annotationSendEnabled = new Map<string, boolean>();
   const mainWindowRef = yield* Ref.make<Option.Option<BrowserWindow>>(Option.none());
   const tabsRef = yield* SynchronizedRef.make<ReadonlyMap<string, PreviewTabState>>(new Map());
   const attachedRef = yield* Ref.make<ReadonlyMap<number, ManagedListeners>>(new Map());
@@ -1162,6 +1148,17 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     );
   });
 
+  const sendPageShortcuts = (wc: Electron.WebContents) =>
+    attempt({ operation: "setPageShortcuts", webContentsId: wc.id }, () =>
+      wc.send(
+        PAGE_SHORTCUTS_CHANNEL,
+        forwardedShortcuts
+          .filter(({ command }) => PAGE_FIRST_FORWARDED_COMMANDS.has(command))
+          .map(({ shortcut }) => shortcut),
+        hostPlatform === "darwin" ? "MacIntel" : hostPlatform,
+      ),
+    ).pipe(Effect.ignore);
+
   const cancelPickElement = Effect.fn("PreviewManager.cancelPickElement")(function* (
     tabId: string,
   ) {
@@ -1260,11 +1257,12 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     const sync = () => runFork(syncState(true));
     const syncNavigation = () => runFork(syncState(false, true));
     const syncInPageNavigation = () => runFork(syncState(false));
-    const restoreRecordingCursor = () =>
+    const restoreGuestState = () =>
       runFork(
         Effect.gen(function* () {
           const session = (yield* SynchronizedRef.get(frameCaptureSessionsRef)).get(tabId);
           if (!wc.isDestroyed()) {
+            yield* sendPageShortcuts(wc);
             const tab = (yield* SynchronizedRef.get(tabsRef)).get(tabId);
             wc.send(
               RECORDING_CURSOR_CHANNEL,
@@ -1625,14 +1623,26 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
         return;
       }
     };
-    const pageUnhandledShortcut = (_event: unknown, rawKeys?: unknown): void => {
+    const pageUnhandledShortcut = (event: Electron.IpcMainEvent, rawKeys?: unknown): void => {
       const host = wc.hostWebContents;
-      if (!host || host.isDestroyed() || !holdsKeyboardFocus(wc)) return;
+      if (
+        !host ||
+        host.isDestroyed() ||
+        !holdsKeyboardFocus(wc) ||
+        event.senderFrame !== wc.mainFrame ||
+        wc.focusedFrame !== wc.mainFrame
+      )
+        return;
       const keys = decodePageShortcutKeys(rawKeys);
       if (Option.isNone(keys)) return;
       const forwarded = findForwardedShortcut(keys.value);
       if (!forwarded || !PAGE_FIRST_FORWARDED_COMMANDS.has(forwarded.command)) return;
-      host.send(MENU_ACTION_CHANNEL, forwarded.command);
+      if (forwarded.command === "preview.annotate") {
+        // A floating guest can hold focus while a different tab is selected in the panel.
+        host.send(MENU_ACTION_CHANNEL, forwarded.command, tabId);
+      } else {
+        host.send(MENU_ACTION_CHANNEL, forwarded.command);
+      }
     };
     yield* Scope.addFinalizer(
       scope,
@@ -1645,7 +1655,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
         wc.off("page-favicon-updated", faviconUpdated as never);
         wc.off("did-start-loading", sync);
         wc.off("did-stop-loading", sync);
-        wc.off("dom-ready", restoreRecordingCursor);
+        wc.off("dom-ready", restoreGuestState);
         wc.off("did-fail-load", failed as never);
         wc.off("audio-state-changed", audioStateChanged);
         wc.off("found-in-page", foundInPage as never);
@@ -1668,7 +1678,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
         wc.on("page-favicon-updated", faviconUpdated as never);
         wc.on("did-start-loading", sync);
         wc.on("did-stop-loading", sync);
-        wc.on("dom-ready", restoreRecordingCursor);
+        wc.on("dom-ready", restoreGuestState);
         wc.on("did-fail-load", failed as never);
         wc.on("audio-state-changed", audioStateChanged);
         wc.on("found-in-page", foundInPage as never);
@@ -1720,6 +1730,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
           copy.set(wc.id, { attachmentId, cancelFaviconCapture, scope, webContents: wc });
         }),
       );
+      yield* sendPageShortcuts(wc);
     });
     yield* install().pipe(Effect.onError(() => Scope.close(scope, Exit.void).pipe(Effect.ignore)));
   });
@@ -1813,7 +1824,6 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
   const closeTabUnlocked = Effect.fn("PreviewManager.closeTabUnlocked")(function* (tabId: string) {
     if (!(yield* SynchronizedRef.get(tabsRef)).has(tabId)) return;
     clearPendingRecording(tabId);
-    annotationSendEnabled.delete(tabId);
     yield* Effect.all(
       [
         cancelPickElement(tabId),
@@ -1919,7 +1929,6 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
       yield* assertTabZoom(tabId);
       yield* attempt({ operation: "registerWebview.sendTheme", tabId, webContentsId }, () => {
         wc.send(ANNOTATION_THEME_CHANNEL, annotationTheme);
-        wc.send(ANNOTATION_SEND_ENABLED_CHANNEL, annotationSendEnabled.get(tabId) === true);
       });
       return;
     }
@@ -2020,7 +2029,6 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     yield* syncTabAudible(tabId, wc, yield* readAudible);
     yield* attempt({ operation: "registerWebview.sendTheme", tabId, webContentsId }, () => {
       wc.send(ANNOTATION_THEME_CHANNEL, annotationTheme);
-      wc.send(ANNOTATION_SEND_ENABLED_CHANNEL, annotationSendEnabled.get(tabId) === true);
     });
     const latestNavStatus = (yield* SynchronizedRef.get(tabsRef)).get(tabId)?.navStatus;
     if (
@@ -2315,46 +2323,18 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     );
   });
 
-  const setAnnotationSendEnabled = Effect.fn("PreviewManager.setAnnotationSendEnabled")(function* (
-    tabId: string,
-    enabled: boolean,
-  ) {
-    const wc = yield* requireWebContents(tabId);
-    yield* attempt({ operation: "setAnnotationSendEnabled", tabId, webContentsId: wc.id }, () => {
-      annotationSendEnabled.set(tabId, enabled);
-      wc.send(ANNOTATION_SEND_ENABLED_CHANNEL, enabled);
-    });
-  });
-
-  // Voice state reaches a guest only while its pick session, by id, still owns the tab.
-  const updateAnnotationVoice = Effect.fn("PreviewManager.updateAnnotationVoice")(function* (
-    state: DesktopPreviewAnnotationVoiceState,
-  ) {
-    const sessions = yield* Ref.get(pickSessionsRef);
-    if (sessions.get(state.tabId)?.voiceSessionId !== state.sessionId) return;
-    const wc = yield* requireWebContents(state.tabId);
-    yield* attempt({ operation: "annotationVoice.update", tabId: state.tabId }, () =>
-      wc.send(ANNOTATION_VOICE_STATE_CHANNEL, state),
-    );
-  });
-
-  const pickElement = Effect.fn("PreviewManager.pickElement")(function* (
-    tabId: string,
-    voice?: DesktopPreviewAnnotationVoiceConfig,
-  ) {
+  const pickElement = Effect.fn("PreviewManager.pickElement")(function* (tabId: string) {
     const wc = yield* requireWebContents(tabId);
     yield* cancelPickElement(tabId);
     const annotationTheme = yield* Ref.get(annotationThemeRef);
-    return yield* Effect.callback<PreviewAnnotationSubmissionResult | null, PreviewManagerError>(
+    return yield* Effect.callback<PreviewAnnotationCaptureResult | null, PreviewManagerError>(
       (resume) => {
         const session: PickSession = {
-          voiceSessionId: voice?.sessionId,
           cancel: Effect.suspend(() => cancelPickSession()),
         };
         const cleanup = Effect.fn("PreviewManager.cleanupPickElement")(function* () {
           yield* attempt({ operation: "pickElement.cleanup", tabId, webContentsId: wc.id }, () => {
             wc.ipc.removeListener(ELEMENT_PICKED_CHANNEL, onMessage);
-            wc.ipc.removeListener(ANNOTATION_VOICE_EVENT_CHANNEL, onVoiceEvent);
             wc.off("destroyed", onDestroyed);
             wc.off("did-start-navigation", onNavigated);
           }).pipe(Effect.ignore);
@@ -2374,18 +2354,18 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
           return true;
         };
         const finishPick = Effect.fn("PreviewManager.finishPickElement")(function* (
-          payload: PreviewAnnotationSubmissionResult | null,
+          payload: PreviewAnnotationCaptureResult | null,
         ) {
           yield* cleanup();
           resume(Effect.succeed(payload));
         });
         const settlePick = Effect.fn("PreviewManager.settlePickElement")(function* (
-          payload: PreviewAnnotationSubmissionResult | null,
+          payload: PreviewAnnotationCaptureResult | null,
         ) {
           if (!claimSettle()) return;
           yield* finishPick(payload);
         });
-        const settle = (payload: PreviewAnnotationSubmissionResult | null) => {
+        const settle = (payload: PreviewAnnotationCaptureResult | null) => {
           runFork(settlePick(payload));
         };
         const cancelPickSession = Effect.fn("PreviewManager.cancelPickSession")(function* () {
@@ -2415,9 +2395,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
             return;
           }
           const cropRect = normalizeCaptureRect(args[1]);
-          const submission =
-            args[2] === "send" && annotationSendEnabled.get(tabId) === true ? "send" : "attach";
-          const devicePixelRatio = typeof args[3] === "number" ? args[3] : 1;
+          const devicePixelRatio = typeof args[2] === "number" ? args[2] : 1;
           const targetRects = [
             ...payload.elements.map((target) => target.rect),
             ...payload.regions.map((target) => target.rect),
@@ -2439,15 +2417,14 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
               ),
               Effect.withSpan("PreviewManager.captureAnnotationScreenshot"),
               Effect.match({
-                onFailure: (): PreviewAnnotationSubmissionResult => ({
+                onFailure: (): PreviewAnnotationCaptureResult => ({
                   annotation: payload,
-                  submission,
                   screenshotFailed: true,
                 }),
-                onSuccess: (screenshot): PreviewAnnotationSubmissionResult =>
+                onSuccess: (screenshot): PreviewAnnotationCaptureResult =>
                   screenshot === null
-                    ? { annotation: payload, submission, screenshotFailed: true }
-                    : { annotation: { ...payload, screenshot }, submission },
+                    ? { annotation: payload, screenshotFailed: true }
+                    : { annotation: { ...payload, screenshot } },
               }),
               Effect.flatMap((result) => {
                 // Late captures must not signal an overlay that may now belong to a newer pick.
@@ -2462,30 +2439,11 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
             ),
           );
         };
-        // Only this guest's listener sees these; the renderer still checks the session id.
-        const onVoiceEvent = (_event: Electron.IpcMainEvent, value: unknown) => {
-          const decoded = decodeAnnotationVoiceEvent(value);
-          if (settled || !voice || Option.isNone(decoded)) return;
-          if (decoded.value.sessionId !== voice.sessionId) return;
-          runFork(
-            Effect.gen(function* () {
-              const window = yield* Ref.get(mainWindowRef);
-              if (Option.isNone(window) || window.value.isDestroyed()) return;
-              yield* attempt({ operation: "annotationVoice.forward", tabId }, () =>
-                window.value.webContents.send(
-                  PREVIEW_ANNOTATION_VOICE_EVENT_CHANNEL,
-                  tabId,
-                  decoded.value,
-                ),
-              ).pipe(Effect.ignore);
-            }),
-          );
-        };
         const onDestroyed = () => settle(null);
         const onNavigated = (
           event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>,
         ) => {
-          if (event.isMainFrame) settle(null);
+          if (event.isMainFrame) runFork(session.cancel);
         };
         const registerPickElement = Effect.fn("PreviewManager.registerPickElement")(function* () {
           // Atomically swap/cancel overlapping picks so another pick cannot claim a transient empty slot.
@@ -2500,16 +2458,10 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
           if (settled) return;
           yield* attempt({ operation: "pickElement.register", tabId, webContentsId: wc.id }, () => {
             wc.ipc.on(ELEMENT_PICKED_CHANNEL, onMessage);
-            if (voice) wc.ipc.on(ANNOTATION_VOICE_EVENT_CHANNEL, onVoiceEvent);
             wc.once("destroyed", onDestroyed);
             wc.on("did-start-navigation", onNavigated);
             if (!wc.isFocused()) wc.focus();
-            wc.send(
-              START_PICK_CHANNEL,
-              annotationTheme,
-              annotationSendEnabled.get(tabId) === true,
-              voice,
-            );
+            wc.send(START_PICK_CHANNEL, annotationTheme);
           });
         });
         runFork(
@@ -3762,7 +3714,6 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     openPictureInPicture,
     openDevTools,
     pickElement,
-    updateAnnotationVoice,
     prepareWebview,
     reapplyZoom,
     refresh,
@@ -3774,16 +3725,22 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     revealArtifact,
     saveRecording,
     setAnnotationTheme,
-    setAnnotationSendEnabled,
     setAudioMuted,
     setShown,
     setCaptureDrawn,
     setColorScheme,
     setMainWindow,
-    setForwardedShortcuts: (shortcuts: ReadonlyArray<PreviewForwardedShortcut>) =>
-      Effect.sync(() => {
-        forwardedShortcuts = shortcuts;
-      }),
+    setForwardedShortcuts: Effect.fn("PreviewManager.setForwardedShortcuts")(function* (
+      shortcuts: ReadonlyArray<PreviewForwardedShortcut>,
+    ) {
+      forwardedShortcuts = shortcuts;
+      const attached = yield* Ref.get(attachedRef);
+      yield* Effect.forEach(
+        attached.values(),
+        ({ webContents }) => sendPageShortcuts(webContents),
+        { discard: true },
+      );
+    }),
     startRecording,
     closePictureInPicture,
     stopFindInPage,
@@ -4010,17 +3967,9 @@ export class PreviewManager extends Context.Service<
     readonly setAnnotationTheme: (
       theme: DesktopPreviewAnnotationTheme,
     ) => Effect.Effect<void, PreviewManagerError>;
-    readonly setAnnotationSendEnabled: (
-      tabId: string,
-      enabled: boolean,
-    ) => Effect.Effect<void, PreviewManagerError>;
     readonly pickElement: (
       tabId: string,
-      voice?: DesktopPreviewAnnotationVoiceConfig,
-    ) => Effect.Effect<PreviewAnnotationSubmissionResult | null, PreviewManagerError>;
-    readonly updateAnnotationVoice: (
-      state: DesktopPreviewAnnotationVoiceState,
-    ) => Effect.Effect<void, PreviewManagerError>;
+    ) => Effect.Effect<PreviewAnnotationCaptureResult | null, PreviewManagerError>;
     readonly cancelPickElement: (tabId: string) => Effect.Effect<void, PreviewManagerError>;
     readonly captureScreenshot: (
       tabId: string,
@@ -4187,9 +4136,7 @@ export const make = Effect.gen(function* PreviewManagerMake() {
       },
     ),
     setAnnotationTheme: operations.setAnnotationTheme,
-    setAnnotationSendEnabled: operations.setAnnotationSendEnabled,
     pickElement: operations.pickElement,
-    updateAnnotationVoice: operations.updateAnnotationVoice,
     cancelPickElement: operations.cancelPickElement,
     captureScreenshot: operations.captureScreenshot,
     revealArtifact: operations.revealArtifact,

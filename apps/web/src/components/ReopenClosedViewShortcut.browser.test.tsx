@@ -470,6 +470,7 @@ describe("root reopen shortcut", () => {
       expect.arrayContaining(
         [
           "preview.focusUrl",
+          "preview.annotate",
           "preview.zoomIn",
           "preview.zoomOut",
           "preview.resetZoom",

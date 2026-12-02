@@ -17,9 +17,14 @@ Configure defaults in **Settings → Browser**:
 - **Viewport, zoom & appearance**: Set **Default browser viewport** (fill, freeform, or phone/tablet presets with portrait/landscape rotation), **Default browser zoom**, and **Default browser appearance** (system/light/dark).
 - **Links & search**: Configure **Open links in** and **Search engine**.
 
-## Pick elements, annotate, and record
+## Annotate and record
 
-- **Element picker & annotations**: Pick elements or annotate regions on the page to attach them directly into the composer as inline context chips.
+Choose **Annotate** in a desktop browser tab or press `Cmd+Option+M` on macOS or `Ctrl+Alt+M` on Windows and Linux. Click a spot to pin it or drag to select an area. To target a page element, hover and press ↑, then use ↑ and ↓ to adjust its depth. Hold Space to interact with the page.
+
+Review the crop, write a note, and paste, drop, or choose images. **Add to draft** keeps the annotation and lets you pick another. Press Esc to finish picking, then send the draft from chat. Cmd/Ctrl+Enter in a note sends the draft immediately when available. If the page handles the shortcut, use the toolbar. Change the shortcut under **Settings → Keybindings → Preview: Annotate Page**.
+
+For a streamed remote tab, choose **Open on this device** in the desktop toolbar. It opens the address in a separate local tab where you can annotate. The streamed tab keeps its own session, including its sign-in and unsaved page state. Remote loopback access uses the environment’s [Preview tunnel](./remote-access.md#browser-on-a-remote-environment).
+
 - **Screen recordings**: Record browser interactions directly from the tab toolbar. Configure **Browser recording frame rate**, **Show key presses in recordings**, and **Show mouse presses in recordings** in **Settings → Browser**.
 
 ## Agent browser access

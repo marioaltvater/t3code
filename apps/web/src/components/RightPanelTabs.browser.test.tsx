@@ -115,7 +115,7 @@ it("keeps pinning discoverable on an empty tab, then pins and unpins its loaded 
   await userEvent.click(page.getByRole("menuitem", { name: "Unpin page from thread" }));
   expect(usePinnedBrowserPagesStore.getState().byThreadKey[scopedThreadKey(ref)]).toBeUndefined();
 });
-import { subscribePreviewAction } from "./preview/previewActionBus";
+import { subscribePreviewAction, type PreviewAction } from "./preview/previewActionBus";
 
 const navigateHistory = vi.hoisted(() => vi.fn());
 vi.mock("../navigationHistory", () => ({ canNavigateHistory: () => true, navigateHistory }));
@@ -343,7 +343,7 @@ describe("right panel thumb buttons", () => {
   });
 
   it("go back and forward in the active browser tab instead of the app router", async () => {
-    const actions: string[] = [];
+    const actions: PreviewAction[] = [];
     using _subscription = { [Symbol.dispose]: subscribePreviewAction((a) => actions.push(a)) };
     await using screen = await render(panel(BROWSER_SURFACE));
     const tabStrip = screen.container.querySelector("[data-right-panel-tabbar]")!;

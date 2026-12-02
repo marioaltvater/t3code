@@ -221,6 +221,23 @@ describe("composerContextRecords", () => {
     expect(image).toMatchObject({ attachmentId: "uploaded-image" });
   });
 
+  it.each([
+    [1, 1, "pin at (12, 30) in the viewport"],
+    [90, 100, "marked region at (12, 30), 90 × 100 CSS px"],
+  ] as const)(
+    "keeps the position of a %s by %s visual target in the sent context",
+    (width, height, expected) => {
+      const record = previewAnnotationContextRecord({
+        ...annotation,
+        elements: [],
+        regions: [{ id: "r1", rect: { x: 12, y: 30, width, height } }],
+      });
+      expect(record.targetSummary).toBe(expected);
+      const restored = previewAnnotationFromRecord(record);
+      expect(previewAnnotationContextRecord(restored).targetSummary).toBe(expected);
+    },
+  );
+
   it("shortens a long annotation comment label without splitting an emoji or leaving a space", () => {
     const record = previewAnnotationContextRecord({
       ...annotation,

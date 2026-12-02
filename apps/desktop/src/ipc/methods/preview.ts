@@ -1,8 +1,5 @@
 import {
-  DesktopPreviewAnnotationSendEnabledInputSchema,
   DesktopPreviewAnnotationThemeInputSchema,
-  DesktopPreviewAnnotationVoiceStateSchema,
-  DesktopPreviewPickElementInputSchema,
   DesktopPreviewArtifactInputSchema,
   DesktopPreviewConfigInputSchema,
   DesktopPreviewFindInPageInputSchema,
@@ -27,7 +24,7 @@ import {
   DesktopPortForwardSchema,
   DesktopSharesLoopbackInputSchema,
   DesktopPreviewWebviewConfigSchema,
-  PreviewAnnotationSubmissionResultSchema,
+  PreviewAnnotationCaptureResultSchema,
   PreviewCaptureFailure,
   DEFAULT_BROWSER_PROFILE_ID,
   INCOGNITO_BROWSER_PROFILE_ID,
@@ -472,34 +469,11 @@ const setAnnotationTheme = DesktopIpc.makeIpcMethod({
 
 const pickElement = DesktopIpc.makeIpcMethod({
   channel: IpcChannels.PREVIEW_PICK_ELEMENT_CHANNEL,
-  payload: DesktopPreviewPickElementInputSchema,
-  result: Schema.NullOr(PreviewAnnotationSubmissionResultSchema),
-  handler: Effect.fn("desktop.ipc.preview.pickElement")(function* ({ tabId, voice }) {
+  payload: DesktopPreviewTabInputSchema,
+  result: Schema.NullOr(PreviewAnnotationCaptureResultSchema),
+  handler: Effect.fn("desktop.ipc.preview.pickElement")(function* ({ tabId }) {
     const manager = yield* PreviewManager.PreviewManager;
-    return yield* manager.pickElement(tabId, voice);
-  }),
-});
-
-const updateAnnotationVoice = DesktopIpc.makeIpcMethod({
-  channel: IpcChannels.PREVIEW_ANNOTATION_VOICE_STATE_CHANNEL,
-  payload: DesktopPreviewAnnotationVoiceStateSchema,
-  result: Schema.Void,
-  handler: Effect.fn("desktop.ipc.preview.updateAnnotationVoice")(function* (state) {
-    const manager = yield* PreviewManager.PreviewManager;
-    yield* manager.updateAnnotationVoice(state);
-  }),
-});
-
-const setAnnotationSendEnabled = DesktopIpc.makeIpcMethod({
-  channel: IpcChannels.PREVIEW_SET_ANNOTATION_SEND_ENABLED_CHANNEL,
-  payload: DesktopPreviewAnnotationSendEnabledInputSchema,
-  result: Schema.Void,
-  handler: Effect.fn("desktop.ipc.preview.setAnnotationSendEnabled")(function* ({
-    tabId,
-    enabled,
-  }) {
-    const manager = yield* PreviewManager.PreviewManager;
-    yield* manager.setAnnotationSendEnabled(tabId, enabled);
+    return yield* manager.pickElement(tabId);
   }),
 });
 
@@ -547,7 +521,6 @@ const saveRecording = DesktopIpc.makeIpcMethod({
 
 export const methods = [
   setForwardedShortcuts,
-  updateAnnotationVoice,
   createTab,
   closeTab,
   registerWebview,
@@ -577,7 +550,6 @@ export const methods = [
   listPortForwards,
   sharesLoopback,
   setAnnotationTheme,
-  setAnnotationSendEnabled,
   pickElement,
   cancelPickElement,
   captureScreenshot,

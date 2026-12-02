@@ -7,7 +7,8 @@ export type PreviewAction =
   | "zoom-in"
   | "zoom-out"
   | "reset-zoom"
-  | "find";
+  | "find"
+  | { readonly annotateTabId: string };
 
 const EVENT_NAME = "t3code:preview-action";
 
@@ -20,7 +21,7 @@ export function subscribePreviewAction(listener: (action: PreviewAction) => void
   if (typeof window === "undefined") return () => {};
   const handler = (event: Event) => {
     const detail = (event as CustomEvent<PreviewAction>).detail;
-    if (typeof detail === "string") listener(detail);
+    if (typeof detail === "string" || typeof detail?.annotateTabId === "string") listener(detail);
   };
   window.addEventListener(EVENT_NAME, handler);
   return () => window.removeEventListener(EVENT_NAME, handler);

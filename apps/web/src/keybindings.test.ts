@@ -209,6 +209,30 @@ const DEFAULT_BINDINGS = compile([
 ]);
 
 describe("effectiveShortcutsForCommand", () => {
+  it("offers the annotation chord only in a focused desktop preview and displays a rebind", () => {
+    const context = { previewFocus: true, isDesktop: true };
+    const shortcut = event({ key: "m", code: "KeyM", ctrlKey: true, altKey: true });
+    for (const [focus, desktop, expected] of [
+      [true, true, "preview.annotate"],
+      [true, false, null],
+      [false, true, null],
+    ] as const) {
+      assert.equal(
+        resolveShortcutCommand(shortcut, DEFAULT_RESOLVED_KEYBINDINGS, {
+          platform: "Linux",
+          context: { previewFocus: focus, isDesktop: desktop },
+        }),
+        expected,
+      );
+    }
+    const rebound = compileResolvedKeybindingsConfig([{ key: "f8", command: "preview.annotate" }]);
+    assert.equal(
+      shortcutLabelForCommand(rebound, "preview.annotate", { platform: "Linux", context }),
+      "F8",
+    );
+    assert.isNull(resolveShortcutCommand(shortcut, rebound, { platform: "Linux", context }));
+  });
+
   it("passes only effective preview shortcuts to the desktop bridge", () => {
     const reopen = modShortcut("t", { shiftKey: true });
     const second = modShortcut("y", { shiftKey: true });

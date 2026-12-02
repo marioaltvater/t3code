@@ -4,6 +4,7 @@ import {
   isMacPlatform,
   matchesKeybindingShortcut,
   matchesKeybindingShortcutModifiers,
+  preserveShortcutInTextField,
   resolveEventKeys,
   shortcutKeyFromEvent,
   type ShortcutEventLike,
@@ -54,6 +55,13 @@ describe("resolveEventKeys", () => {
     expect(keys.has(",")).toBe(true);
     expect(keys.has("w")).toBe(true);
   });
+});
+
+it("preserves typing and selection in a text field while allowing a rebound function key", () => {
+  expect(preserveShortcutInTextField(event("Q", { shiftKey: true }))).toBe(true);
+  expect(preserveShortcutInTextField(event("ArrowLeft", { shiftKey: true }))).toBe(true);
+  expect(preserveShortcutInTextField(event("F8"))).toBe(false);
+  expect(preserveShortcutInTextField(event("m", { ctrlKey: true, altKey: true }))).toBe(false);
 });
 
 describe("matchesKeybindingShortcutModifiers", () => {

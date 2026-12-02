@@ -341,7 +341,7 @@ export function AssistantCitationChip({
               ref={commentPopupRef}
               aria-label={gt("Edit citation comment")}
               width="md"
-              padding="compact"
+              padding="none"
               onPointerDown={(event) => event.stopPropagation()}
             >
               <AssistantCitationCommentEditor

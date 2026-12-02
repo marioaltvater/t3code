@@ -2,14 +2,16 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   allowsPreviewTunnel,
   type EnvironmentId,
+  type PreviewNavStatus,
   type PreviewRuntime,
   type PreviewSessionSnapshot,
 } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
+import { msg } from "gt-react";
 
 import { environmentCatalog } from "~/connection/catalog";
 import { isElectron } from "~/env";
-import { isPreviewSupportedInRuntime } from "~/previewStateStore";
+import { isPreviewSupportedInRuntime, type DesktopPreviewOverlay } from "~/previewStateStore";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import {
@@ -19,6 +21,34 @@ import {
 import { environmentServerConfigsAtom } from "~/state/server";
 
 import { tunnelsEnvironmentLoopback } from "./browserTargetResolver";
+
+export function previewPageNavigation(
+  snapshot: PreviewSessionSnapshot | null,
+  desktop: DesktopPreviewOverlay | null,
+): PreviewNavStatus {
+  // Electron starts Idle while the server already knows the requested URL.
+  if (snapshot?.runtime !== "server" && desktop && desktop.navStatus._tag !== "Idle") {
+    return desktop.navStatus;
+  }
+  return snapshot?.navStatus ?? { _tag: "Idle" };
+}
+
+export function nativeAnnotationDisabledReason(
+  nav: PreviewNavStatus,
+  desktop: DesktopPreviewOverlay | null,
+) {
+  if (nav._tag === "Idle") return msg("Open a page to annotate it.");
+  if (nav._tag === "LoadFailed") return msg("The page failed to load. Reload it to annotate.");
+  if (
+    nav._tag === "Loading" ||
+    !desktop?.hasWebContents ||
+    desktop.loading ||
+    desktop.navStatus._tag !== "Success"
+  ) {
+    return msg("Wait for the page to load before annotating.");
+  }
+  return null;
+}
 
 /** Whether this desktop loads the environment's localhost itself: it is local, or its tunnel is on. */
 const desktopLoadsLoopbackAtom = Atom.family((environmentId: EnvironmentId) =>

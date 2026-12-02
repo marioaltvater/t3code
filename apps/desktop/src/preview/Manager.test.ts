@@ -1020,7 +1020,7 @@ describe("PreviewManager", () => {
     ["linux", false],
     ["win32", false],
   ] as const)(
-    "lets the page and its iframes claim the find and zoom shortcuts before the host acts on %s",
+    "lets the focused page and its iframes claim shortcuts before forwarding on %s",
     ([platform, usesMeta]) =>
       withManager(
         (manager) =>
@@ -1077,17 +1077,15 @@ describe("PreviewManager", () => {
             const pageUnhandledShortcut = ipcOn.mock.calls.find(
               ([channel]) => channel === "preview:page-unhandled-shortcut",
             )![1];
-            pageUnhandledShortcut(
-              {},
-              {
-                key: "f",
-                code: "KeyF",
-                metaKey: usesMeta,
-                ctrlKey: !usesMeta,
-                shiftKey: false,
-                altKey: false,
-              },
-            );
+            const fromPage = { senderFrame: mainFrame };
+            pageUnhandledShortcut(fromPage, {
+              key: "f",
+              code: "KeyF",
+              metaKey: usesMeta,
+              ctrlKey: !usesMeta,
+              shiftKey: false,
+              altKey: false,
+            });
             expect(send).toHaveBeenCalledExactlyOnceWith("desktop:menu-action", "preview.find");
 
             Object.assign(preview.webContents, { focusedFrame: { processId: 1, routingId: 2 } });
@@ -1099,21 +1097,60 @@ describe("PreviewManager", () => {
             expect(send).toHaveBeenCalledOnce();
 
             Object.assign(preview.webContents, { focusedFrame: mainFrame });
+            const annotationShortcut = parseKeybindingShortcut("q")!;
+            const reboundFind = parseKeybindingShortcut("ctrl+alt+8")!;
             yield* manager.setForwardedShortcuts([
-              { command: "preview.find", shortcut: parseKeybindingShortcut("ctrl+alt+8")! },
+              { command: "preview.annotate", shortcut: annotationShortcut },
+              { command: "preview.find", shortcut: reboundFind },
+              { command: "preview.focusUrl", shortcut: parseKeybindingShortcut("mod+l")! },
             ]);
-            pageUnhandledShortcut(
-              {},
-              {
-                key: "[",
-                code: "Digit8",
-                metaKey: false,
-                ctrlKey: true,
-                shiftKey: false,
-                altKey: true,
-              },
+            expect(webviewSend).toHaveBeenLastCalledWith(
+              "preview:page-shortcuts",
+              [annotationShortcut, reboundFind],
+              usesMeta ? "MacIntel" : platform,
             );
-            expect(send).toHaveBeenCalledTimes(usesMeta ? 2 : 1);
+            const bare = {
+              key: "q",
+              code: "KeyQ",
+              metaKey: false,
+              ctrlKey: false,
+              altKey: false,
+              shiftKey: false,
+            };
+            const keepsAnnotation = vi.fn();
+            beforeInput(
+              { preventDefault: keepsAnnotation } as never,
+              {
+                type: "keyDown",
+                key: "q",
+                code: "KeyQ",
+                meta: false,
+                control: false,
+                shift: false,
+                alt: false,
+              } as never,
+            );
+            expect(keepsAnnotation).not.toHaveBeenCalled();
+            expect(send).toHaveBeenCalledOnce();
+            pageUnhandledShortcut(fromPage, bare);
+            expect(send).toHaveBeenLastCalledWith(
+              "desktop:menu-action",
+              "preview.annotate",
+              "tab_page_find",
+            );
+            Object.assign(preview.webContents, { focusedFrame: null });
+            pageUnhandledShortcut(fromPage, bare);
+            Object.assign(preview.webContents, { focusedFrame: mainFrame });
+            pageUnhandledShortcut({ senderFrame: {} }, bare);
+            pageUnhandledShortcut(fromPage, {
+              key: "[",
+              code: "Digit8",
+              metaKey: false,
+              ctrlKey: true,
+              shiftKey: false,
+              altKey: true,
+            });
+            expect(send).toHaveBeenCalledTimes(usesMeta ? 3 : 2);
           }),
         platform,
       ),
@@ -3508,149 +3545,6 @@ describe("PreviewManager", () => {
     ),
   );
 
-  effectIt.effect("delivers annotation voice state only to the pick session that owns it", () =>
-    withManager((manager) =>
-      Effect.gen(function* () {
-        const firstReady = yield* Deferred.make<void>();
-        const secondReady = yield* Deferred.make<void>();
-        let registrations = 0;
-        const guest = {
-          ...makeTestPreviewWebContents(async () => ({
-            toPNG: () => Buffer.from("unused"),
-            toJPEG: () => Buffer.from("unused"),
-            getSize: () => ({ width: 1, height: 1 }),
-          })),
-          isFocused: () => true,
-          focus: vi.fn(),
-          send: (channel: string, ...args: unknown[]) => {
-            webviewSend(channel, ...args);
-            if (channel === "preview:start-pick")
-              Deferred.doneUnsafe(registrations++ === 0 ? firstReady : secondReady, Effect.void);
-          },
-          once: vi.fn(),
-          ipc: { on: vi.fn(), off: vi.fn(), removeListener: vi.fn() },
-        };
-        fromId.mockReturnValue(guest as never);
-        yield* manager.createTab("tab_1");
-        yield* manager.registerWebview("tab_1", 42);
-        const first = yield* manager
-          .pickElement("tab_1", { sessionId: "first", shortcuts: [] })
-          .pipe(Effect.forkChild);
-        yield* Deferred.await(firstReady);
-        const state = {
-          tabId: "tab_1",
-          sessionId: "first",
-          available: true,
-          phase: "recording" as const,
-          status: "Recording",
-          errorAction: null,
-          preview: null,
-          freezesEditor: true,
-          blocksSubmission: true,
-          level: 0,
-          shortcutLabel: "Ctrl+D",
-          draft: { text: "Tighten spacing", cursor: 15 },
-        };
-        yield* manager.updateAnnotationVoice(state);
-        expect(webviewSend).toHaveBeenCalledWith("preview:annotation-voice-state", state);
-        const second = yield* manager
-          .pickElement("tab_1", { sessionId: "second", shortcuts: [] })
-          .pipe(Effect.forkChild);
-        yield* Deferred.await(secondReady);
-        expect(yield* Fiber.join(first)).toBeNull();
-        webviewSend.mockClear();
-        yield* manager.updateAnnotationVoice(state);
-        expect(webviewSend).not.toHaveBeenCalled();
-        yield* manager.updateAnnotationVoice({ ...state, sessionId: "second" });
-        expect(webviewSend).toHaveBeenCalledOnce();
-        yield* manager.cancelPickElement("tab_1");
-        expect(yield* Fiber.join(second)).toBeNull();
-        webviewSend.mockClear();
-        yield* manager.updateAnnotationVoice({ ...state, sessionId: "second" });
-        expect(webviewSend).not.toHaveBeenCalled();
-      }),
-    ),
-  );
-
-  effectIt.effect("keeps annotation send grants isolated and updates an active pick", () =>
-    withManager((manager) =>
-      Effect.gen(function* () {
-        const picked = new Map<number, (event: unknown, ...args: unknown[]) => void>();
-        const capturePage = vi.fn(async () => ({
-          toJPEG: () => Buffer.from("annotation"),
-          toDataURL: () => "data:image/png;base64,YW5ub3RhdGlvbg==",
-          getSize: () => ({ width: 10, height: 10 }),
-        }));
-        const guests = new Map(
-          [42, 43, 44].map(
-            (id) =>
-              [
-                id,
-                Object.assign(makeTestPreviewWebContents(capturePage, id), {
-                  isFocused: () => true,
-                  once: vi.fn(),
-                  ipc: {
-                    on: vi.fn(
-                      (channel: string, listener: (event: unknown, ...args: unknown[]) => void) => {
-                        if (channel === "preview:element-picked") picked.set(id, listener);
-                      },
-                    ),
-                    off: vi.fn(),
-                    removeListener: vi.fn(),
-                  },
-                }),
-              ] as const,
-          ),
-        );
-        fromId.mockImplementation((id) => (id === undefined ? null : (guests.get(id) ?? null)));
-        yield* manager.createTab("tab_a");
-        yield* manager.createTab("tab_b");
-        yield* manager.registerWebview("tab_a", 42);
-        yield* manager.registerWebview("tab_b", 43);
-        yield* manager.setAnnotationSendEnabled("tab_a", true);
-        const annotation = {
-          id: "annotation-scopes",
-          pageUrl: "https://example.com",
-          pageTitle: "Example",
-          comment: "Tighten this spacing",
-          elements: [],
-          regions: [],
-          strokes: [],
-          styleChanges: [],
-          screenshot: null,
-          createdAt: "2026-09-05T00:00:00.000Z",
-        };
-        for (const [tabId, id, nextGrant, expected] of [
-          ["tab_b", 43, undefined, "attach"],
-          ["tab_a", 42, false, "attach"],
-          ["tab_a", 42, true, "send"],
-        ] as const) {
-          const pick = yield* manager.pickElement(tabId).pipe(Effect.forkChild);
-          yield* Effect.yieldNow;
-          if (nextGrant !== undefined) {
-            yield* manager.setAnnotationSendEnabled(tabId, nextGrant);
-          }
-          picked.get(id)?.({}, annotation, null, "send");
-          const result = yield* Fiber.join(pick);
-          expect(result?.annotation.id).toBe(annotation.id);
-          expect(result?.submission).toBe(expected);
-        }
-        yield* manager.registerWebview("tab_a", 44);
-        const replacementPick = yield* manager.pickElement("tab_a").pipe(Effect.forkChild);
-        yield* Effect.yieldNow;
-        picked.get(44)?.({}, annotation, null, "send");
-        expect((yield* Fiber.join(replacementPick))?.submission).toBe("send");
-        yield* manager.closeTab("tab_a");
-        yield* manager.createTab("tab_a");
-        yield* manager.registerWebview("tab_a", 44);
-        const reopenedPick = yield* manager.pickElement("tab_a").pipe(Effect.forkChild);
-        yield* Effect.yieldNow;
-        picked.get(44)?.({}, annotation, null, "send");
-        expect((yield* Fiber.join(reopenedPick))?.submission).toBe("attach");
-      }),
-    ),
-  );
-
   describe("annotation screenshots", () => {
     const captureAnnotation = (
       cropRect: PreviewAnnotationRect | null,
@@ -3710,14 +3604,12 @@ describe("PreviewManager", () => {
               createdAt: "2026-06-11T00:00:00.000Z",
             },
             cropRect,
-            "attach",
             2,
           );
 
           const result = yield* Fiber.join(pick);
           expect(capturePage).toHaveBeenCalledExactlyOnceWith();
           expect(result?.annotation.comment).toBe("Tighten this spacing");
-          expect(result?.submission).toBe("attach");
           return { result, crop };
         }),
       );

@@ -10,11 +10,11 @@ import {
   type RefObject,
 } from "react";
 
-import { TextFieldSpeechControls, useTextFieldSpeech } from "~/speech/useTextFieldSpeech";
-import { textDirection } from "~/textDirection";
+import { useTextFieldSpeech } from "~/speech/useTextFieldSpeech";
+import { QuoteIcon } from "lucide-react";
 
 import { ComposerContextActionsContext } from "../composerContextActions";
-import { Button } from "../ui/button";
+import { InlineCommentComposer } from "./InlineCommentComposer";
 
 /** Lets the popover finish a running dictation, instead of discarding it, when it is dismissed. */
 export type AssistantCitationCommentDictation = {
@@ -91,82 +91,45 @@ export function AssistantCitationCommentEditor({
   };
 
   return (
-    <div
-      data-citation-comment-editor="true"
-      onKeyDown={(event) => {
-        event.stopPropagation();
-        if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-        if (event.key === "Escape") {
-          event.preventDefault();
-          if (speech.state.phase !== "idle") speech.cancel();
-          else onCancel();
-        }
-      }}
-    >
-      <textarea
-        ref={textareaRef}
-        readOnly={speech.freezesEditor}
-        aria-label={gt("Comment on selected text")}
-        aria-description={gt(
-          "Enter to save the citation comment; Command/Ctrl+Enter to save and send; Shift+Enter for a new line.",
-        )}
-        aria-invalid={commentTooLong || undefined}
-        placeholder={gt("Add an optional comment...")}
-        rows={2}
-        dir={textDirection(comment)}
-        className="field-sizing-content block max-h-40 min-h-16 w-full resize-none bg-transparent px-1 py-1.5 text-base outline-none placeholder:text-muted-foreground sm:text-sm"
-        value={comment}
-        onChange={(event) => updateComment(event.currentTarget.value)}
-        onKeyDown={(event) => {
-          if (
-            event.key === "Enter" &&
-            !event.shiftKey &&
-            !event.nativeEvent.isComposing &&
-            event.keyCode !== 229
-          ) {
-            event.preventDefault();
-            if (event.metaKey || event.ctrlKey) {
-              submitAndSend();
-            } else {
-              submit();
-            }
-          }
+    <div data-citation-comment-editor="true">
+      <InlineCommentComposer
+        speech={speech}
+        field={{
+          ref: textareaRef,
+          value: comment,
+          "aria-label": gt("Comment on selected text"),
+          "aria-description": gt(
+            "Enter to save the citation comment; Command/Ctrl+Enter to save and send; Shift+Enter for a new line.",
+          ),
+          "aria-invalid": commentTooLong || undefined,
+          placeholder: gt("Add an optional comment..."),
+          onChange: (event) => updateComment(event.currentTarget.value),
         }}
-      />
-      {commentTooLong ? (
-        <p role="status" className="pt-1 text-xs text-destructive">
-          <T>
-            Comments can contain up to{" "}
-            <Var>{ASSISTANT_CITATION_MAX_COMMENT_LENGTH.toLocaleString()}</Var> characters.
-          </T>
-        </p>
-      ) : null}
-      <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
-        <TextFieldSpeechControls speech={speech} />
-        {/* Wrap as a pair so the recording pill never pushes Save alone onto a new row under Cancel. */}
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="xs"
-            // Escape cancels; keep Tab from the comment on Save so Enter cannot discard a new citation.
-            tabIndex={-1}
-            onPointerDown={(event) => event.preventDefault()}
-            onClick={onCancel}
-          >
-            <T>Cancel</T>
-          </Button>
-          <Button
-            size="xs"
-            disabled={speech.preparing || (commentTooLong && !speech.blocksSubmission)}
-            onPointerDown={(event) => event.preventDefault()}
-            onClick={submit}
-          >
-            {commentTooLong
-              ? gt("Shorten comment")
-              : gt("Save", { $context: "verb, saves the comment" })}
-          </Button>
-        </div>
-      </div>
+        submitLabel={
+          commentTooLong
+            ? gt("Shorten comment")
+            : gt("Save", { $context: "verb, saves the comment" })
+        }
+        disabled={commentTooLong && !speech.blocksSubmission}
+        onSubmit={submit}
+        onSend={submitAndSend}
+        onCancel={onCancel}
+        error={
+          commentTooLong && (
+            <T>
+              Comments can contain up to{" "}
+              <Var>{ASSISTANT_CITATION_MAX_COMMENT_LENGTH.toLocaleString()}</Var> characters.
+            </T>
+          )
+        }
+      >
+        <blockquote className="mb-1 flex min-w-0 items-center gap-1.5 rounded-md bg-muted/60 px-2 py-1.5 text-xs text-muted-foreground">
+          <QuoteIcon aria-hidden="true" className="size-3 shrink-0" />
+          <span className="truncate" dir="auto">
+            {citation.text}
+          </span>
+        </blockquote>
+      </InlineCommentComposer>
     </div>
   );
 }

@@ -51,6 +51,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import {
   AuthOrchestrationOperateScope,
+  AuthPreviewOperateScope,
   AuthSourceControlWriteScope,
   AuthFilesystemReadScope,
   type DesktopWslState,
@@ -90,8 +91,16 @@ import {
   WorkflowIcon,
 } from "lucide-react";
 import { openThreadFind } from "./chat/threadFindStore";
+import { isAppModalPage } from "./sidebar/mainAppLocation";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
 import { previewBridge } from "./preview/previewBridge";
+import {
+  nativeAnnotationDisabledReason,
+  previewPageNavigation,
+  rendersServerTabNatively,
+} from "../browser/previewRuntime";
+import { previewRuntimeTabId } from "../browser/previewRuntimeTabId";
+import { useThreadPreviewState } from "../previewStateStore";
 import {
   useDeferredValue,
   useEffect,
@@ -184,7 +193,7 @@ import {
 } from "../commandPaletteStore";
 import {
   PULL_REQUESTS_PANEL_REF,
-  selectActiveRightPanel,
+  selectActiveRightPanelSurface,
   useRightPanelStore,
 } from "../rightPanelStore";
 import { getLatestThreadForProject, sortThreads } from "@t3tools/client-runtime/state/thread-sort";
@@ -401,6 +410,7 @@ function CommandPaletteDialog(props: {
 }) {
   const gt = useGT();
   const composerHandleRef = useComposerHandleContext();
+  const annotationTabRef = useRef<string | null>(null);
 
   return (
     <CommandDialogPopup
@@ -416,6 +426,12 @@ function CommandPaletteDialog(props: {
       data-palette-mode={props.mode}
       data-testid="command-palette"
       finalFocus={() => {
+        const tabId = annotationTabRef.current;
+        if (tabId !== null) {
+          annotationTabRef.current = null;
+          window.requestAnimationFrame(() => dispatchPreviewAction({ annotateTabId: tabId }));
+          return false;
+        }
         if (restoreWorkspaceFocusFromPalette()) return false;
         const returnFocus = getCommandPaletteReturnFocus();
         if (returnFocus === false) return false;
@@ -436,6 +452,9 @@ function CommandPaletteDialog(props: {
       ) : (
         <OpenCommandPaletteDialog
           key={props.session}
+          onAnnotate={(tabId) => {
+            annotationTabRef.current = tabId;
+          }}
           openIntent={props.openIntent}
           setOpen={props.setOpen}
           openChildSearch={props.openChildSearch}
@@ -447,6 +466,7 @@ function CommandPaletteDialog(props: {
 }
 
 function OpenCommandPaletteDialog(props: {
+  readonly onAnnotate: (tabId: string) => void;
   readonly openIntent: CommandPaletteOpenIntent | null;
   readonly setOpen: (open: boolean) => void;
   readonly openChildSearch: (
@@ -767,8 +787,19 @@ function OpenCommandPaletteDialog(props: {
     : activeDraftThread
       ? scopeThreadRef(activeDraftThread.environmentId, activeDraftThread.threadId)
       : null;
-  const activeThreadPreviewOpen = useRightPanelStore(
-    (state) => selectActiveRightPanel(state.byThreadKey, previewPanelThreadRef) === "preview",
+  const activeSurface = useRightPanelStore((state) =>
+    selectActiveRightPanelSurface(state.byThreadKey, previewPanelThreadRef),
+  );
+  const previewOpen = activeSurface?.kind === "preview";
+  const preview = useThreadPreviewState(
+    previewOpen && previewBridge ? previewPanelThreadRef : null,
+  );
+  const previewTabId = previewOpen ? (activeSurface.resourceId ?? preview.activeTabId) : null;
+  const previewSnapshot = previewTabId ? preview.sessions[previewTabId] : null;
+  const desktopPage = (previewTabId ? preview.desktopByTabId[previewTabId] : null) ?? null;
+  const canOperatePreview = useEnvironmentScope(
+    previewPanelThreadRef?.environmentId ?? null,
+    AuthPreviewOperateScope,
   );
   const supportsThreadFind =
     environments.find((environment) => environment.environmentId === activeThread?.environmentId)
@@ -1468,7 +1499,7 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  if (activeThreadPreviewOpen && previewBridge) {
+  if (previewOpen && previewBridge) {
     actionItems.push({
       kind: "action",
       value: "find-in-browser-page",
@@ -1480,6 +1511,37 @@ function OpenCommandPaletteDialog(props: {
         dispatchPreviewAction("find");
       },
     });
+    if (
+      !isAppModalPage(pathname) &&
+      canOperatePreview &&
+      previewPanelThreadRef &&
+      previewSnapshot &&
+      nativeAnnotationDisabledReason(
+        previewPageNavigation(previewSnapshot, desktopPage),
+        desktopPage,
+      ) === null &&
+      (previewSnapshot.runtime !== "server" ||
+        rendersServerTabNatively(
+          previewPanelThreadRef.environmentId,
+          primaryEnvironmentId,
+          previewSnapshot,
+        ))
+    ) {
+      const tabId = previewRuntimeTabId(
+        previewPanelThreadRef,
+        preview.serverEpoch,
+        previewSnapshot.tabId,
+      );
+      actionItems.push({
+        kind: "action",
+        value: "annotate-browser-page",
+        title: gt("Annotate preview"),
+        searchTerms: ["annotate", "comment", "browser", "preview", "area"],
+        icon: <MessageSquareIcon className={ITEM_ICON_CLASS} />,
+        shortcutCommand: "preview.annotate",
+        run: async () => props.onAnnotate(tabId),
+      });
+    }
   }
 
   if (portForwardItem) actionItems.push(portForwardItem);

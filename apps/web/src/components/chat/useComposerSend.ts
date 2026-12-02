@@ -556,12 +556,12 @@ export function useComposerSend(input: ComposerSendInput) {
       );
       return;
     }
-    const heldForImages = directAnnotation ? null : holdComposerSend(composerDraftTarget);
-    if (heldForImages) {
-      if ((await heldForImages).status === "cancelled") return;
+    const heldForImages = holdComposerSend(composerDraftTarget);
+    if (heldForImages || directAnnotation) {
+      if (heldForImages && (await heldForImages).status === "cancelled") return;
       const draftAfterHold = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
       if (!draftAfterHold) return;
-      // A dictation sent after leaving the thread carries its transcript outside the draft.
+      // Direct annotations add the reviewed images in this tick, before the composer renders them.
       promptAtSend = detachedOverride ? detachedOverride.prompt : draftAfterHold.prompt;
       if (sendCtx) {
         sendCtx = {

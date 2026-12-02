@@ -76,6 +76,11 @@ export function isMacPlatform(platform: string): boolean {
   return /mac|iphone|ipad|ipod/i.test(platform);
 }
 
+// Keep typing and selection keys in text fields, including Shift+letter and Shift+arrow.
+export function preserveShortcutInTextField(event: ShortcutEventLike): boolean {
+  return !event.metaKey && !event.ctrlKey && !event.altKey && !/^F\d{1,2}$/u.test(event.key);
+}
+
 export function normalizeEventKey(key: string): string {
   const normalized = key.toLowerCase();
   if (normalized === "esc") return "escape";

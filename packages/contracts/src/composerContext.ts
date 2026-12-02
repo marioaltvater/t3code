@@ -163,6 +163,14 @@ export const PreviewAnnotationContextRecord = Schema.Struct({
   elements: Schema.optionalKey(Schema.Array(ElementContextDetails).check(Schema.isMaxLength(50))),
   elementIds: Schema.optionalKey(Schema.Array(ShortString).check(Schema.isMaxLength(50))),
   regionCount: Schema.optionalKey(NonNegativeInt),
+  regionRect: Schema.optionalKey(
+    Schema.Struct({
+      x: Schema.Finite,
+      y: Schema.Finite,
+      width: Schema.Finite.check(Schema.isGreaterThan(0)),
+      height: Schema.Finite.check(Schema.isGreaterThan(0)),
+    }),
+  ),
   strokeCount: Schema.optionalKey(NonNegativeInt),
   styleChangeDetails: Schema.optionalKey(
     Schema.Array(

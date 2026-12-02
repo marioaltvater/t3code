@@ -422,12 +422,24 @@ export function reviewCommentContextRecord(
 }
 
 // Stored in the record and read by the agent, so it stays English.
-function previewAnnotationTargetSummary(annotation: PreviewAnnotationPayload): string {
+function previewAnnotationTargetSummary(
+  annotation: PreviewAnnotationPayload,
+  regionRect: PreviewAnnotationContextRecord["regionRect"],
+): string {
   const parts: string[] = [];
   const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
   if (annotation.elements.length > 0)
     parts.push(plural(annotation.elements.length, "selected element"));
-  if (annotation.regions.length > 0) parts.push(plural(annotation.regions.length, "marked region"));
+  if (regionRect) {
+    const { x, y, width, height } = regionRect;
+    parts.push(
+      width === 1 && height === 1
+        ? `pin at (${Math.round(x)}, ${Math.round(y)}) in the viewport`
+        : `marked region at (${Math.round(x)}, ${Math.round(y)}), ${Math.round(width)} × ${Math.round(height)} CSS px`,
+    );
+  } else if (annotation.regions.length > 0) {
+    parts.push(plural(annotation.regions.length, "marked region"));
+  }
   if (annotation.strokes.length > 0) parts.push(plural(annotation.strokes.length, "drawing"));
   return parts.join(", ");
 }
@@ -436,6 +448,8 @@ export function previewAnnotationContextRecord(
   annotation: PreviewAnnotationPayload,
   options?: { screenshotContextId?: string | undefined },
 ): PreviewAnnotationContextRecord {
+  const rect = annotation.regions.length === 1 ? annotation.regions[0]?.rect : undefined;
+  const regionRect = rect && rect.width > 0 && rect.height > 0 ? rect : undefined;
   const targets = annotation.elements.flatMap((target) => {
     const element = normalizeElementContextSelection(target.element);
     return element ? [{ id: target.id, element }] : [];
@@ -455,7 +469,7 @@ export function previewAnnotationContextRecord(
       annotation.comment.trim(),
       COMPOSER_CONTEXT_PREVIEW_COMMENT_MAX_CHARS,
     ),
-    targetSummary: previewAnnotationTargetSummary(annotation),
+    targetSummary: previewAnnotationTargetSummary(annotation, regionRect),
     styleChanges: annotation.styleChanges.map(
       (change) => `${change.property}: ${change.previousValue || "(unset)"} → ${change.value}`,
     ),
@@ -467,6 +481,7 @@ export function previewAnnotationContextRecord(
       : {}),
     styleChangeDetails: annotation.styleChanges.map((change) => ({ ...change })),
     ...(annotation.regions.length > 0 ? { regionCount: annotation.regions.length } : {}),
+    ...(regionRect ? { regionRect } : {}),
     ...(annotation.strokes.length > 0 ? { strokeCount: annotation.strokes.length } : {}),
     ...(options?.screenshotContextId !== undefined
       ? { screenshotContextId: toKindScopedComposerContextId("image", options.screenshotContextId) }
@@ -686,7 +701,7 @@ export function previewAnnotationFromRecord(
     })),
     regions: Array.from({ length: record.regionCount ?? 0 }, (_unused, index) => ({
       id: `${record.contextId}-region-${index + 1}`,
-      rect: { x: 0, y: 0, width: 0, height: 0 },
+      rect: record.regionRect ?? { x: 0, y: 0, width: 0, height: 0 },
     })),
     strokes: Array.from({ length: record.strokeCount ?? 0 }, (_unused, index) => ({
       id: `${record.contextId}-stroke-${index + 1}`,
