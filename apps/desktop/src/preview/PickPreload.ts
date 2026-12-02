@@ -469,11 +469,17 @@ function startAnnotation(): void {
     press.dragged ||= Math.hypot(at.x - start.x, at.y - start.y) >= DRAG_THRESHOLD;
     if (press.dragged) draw(normalizeRect(start.x, start.y, at.x, at.y), null);
   };
-  const pick = async (rect: PreviewAnnotationRect, target: Element | null, padding: number) => {
+  const pick = async (rect: PreviewAnnotationRect, target: Element | null, isPin: boolean) => {
     capturing = true;
     hideMark();
     const pageUrl = location.href;
-    const context = target ? await captureElement(target) : null;
+    const viewport = {
+      x: window.scrollX,
+      y: window.scrollY,
+      width: window.innerWidth,
+      height: window.innerHeight,
+    };
+    const context = target ? await captureElement(target).catch(() => null) : null;
     if (events.signal.aborted) return;
     const annotation: PreviewAnnotationPayload = {
       id: nextId("annotation"),
@@ -481,12 +487,23 @@ function startAnnotation(): void {
       pageTitle: document.title.trim() || null,
       comment: "",
       createdAt: new Date().toISOString(),
-      elements: context ? [{ id: nextId("element"), element: context, rect }] : [],
-      regions: context ? [] : [{ id: nextId("region"), rect }],
+      elements:
+        context && target
+          ? [
+              {
+                id: nextId("element"),
+                element: context,
+                rect: isPin ? visibleElementRect(target) : rect,
+              },
+            ]
+          : [],
+      regions: !isPin && context ? [] : [{ id: nextId("region"), rect }],
       strokes: [],
       styleChanges: [],
       screenshot: null,
+      viewport,
     };
+    const padding = isPin ? 72 : 16;
     // capturePage reads the composited frame. Wait for the selection chrome to leave that frame.
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
@@ -547,7 +564,8 @@ function startAnnotation(): void {
           ? { ...bounds, width: Math.max(1, bounds.width), height: Math.max(1, bounds.height) }
           : { ...start, width: 1, height: 1 };
       resetPress();
-      void pick(rect, target, dragged || target ? 16 : 72);
+      const isPin = !dragged && !target;
+      void pick(rect, isPin ? pickFromPoint(start.x, start.y) : target, isPin);
     },
     capture,
   );
@@ -588,11 +606,12 @@ function startAnnotation(): void {
         !passing &&
         !press &&
         !capturing &&
-        point &&
         (event.key === "ArrowUp" || event.key === "ArrowDown")
       ) {
-        depth = Math.max(0, depth + (event.key === "ArrowUp" ? 1 : -1));
-        hover();
+        if (point) {
+          depth = Math.max(0, depth + (event.key === "ArrowUp" ? 1 : -1));
+          hover();
+        }
       } else return;
       event.preventDefault();
       event.stopImmediatePropagation();

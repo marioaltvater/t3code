@@ -928,6 +928,8 @@ export interface PreviewAnnotationPayload {
   strokes: ReadonlyArray<PreviewAnnotationStrokeTarget>;
   styleChanges: ReadonlyArray<PreviewAnnotationStyleChange>;
   screenshot: PreviewAnnotationScreenshot | null;
+  viewport?: PreviewAnnotationRect;
+  referenceImageIds?: ReadonlyArray<string>;
   createdAt: string;
 }
 
@@ -942,6 +944,8 @@ export const PreviewAnnotationPayloadSchema: Schema.Codec<PreviewAnnotationPaylo
     strokes: Schema.Array(PreviewAnnotationStrokeTargetSchema),
     styleChanges: Schema.Array(PreviewAnnotationStyleChangeSchema),
     screenshot: Schema.NullOr(PreviewAnnotationScreenshotSchema),
+    viewport: Schema.optionalKey(PreviewAnnotationRectSchema),
+    referenceImageIds: Schema.optionalKey(Schema.Array(Schema.String)),
     createdAt: Schema.String,
   },
 );

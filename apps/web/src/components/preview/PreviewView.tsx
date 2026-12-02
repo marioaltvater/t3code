@@ -858,7 +858,11 @@ export function PreviewView({
     setPickActive(false);
     setReview(null);
     void previewBridge?.cancelPickElement(session.tabId).catch(() => undefined);
-    if (restoreFocus && session.focus?.isConnected) session.focus.focus({ preventScroll: true });
+    if (restoreFocus)
+      requestAnimationFrame(() => {
+        if (!pickActiveRef.current && session.focus?.isConnected)
+          session.focus.focus({ preventScroll: true });
+      });
   };
 
   const pickTarget = async (session: NonNullable<typeof pickActiveRef.current>) => {
@@ -903,7 +907,7 @@ export function PreviewView({
       });
     }
   };
-  const handlePickElement = () => {
+  const handlePickElement = (trigger?: HTMLElement) => {
     if (!previewBridge || !runtimeTabId) return;
     if (pickActiveRef.current) {
       finishAnnotation(true);
@@ -912,7 +916,8 @@ export function PreviewView({
     const session = {
       tabId: runtimeTabId,
       reviewId: null,
-      focus: document.activeElement instanceof HTMLElement ? document.activeElement : null,
+      focus:
+        trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null),
     };
     pickActiveRef.current = session;
     setPickActive(true);
@@ -947,8 +952,8 @@ export function PreviewView({
       setPickActive(false);
       void previewBridge?.cancelPickElement(session.tabId).catch(() => undefined);
     };
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- each navigation, tab or visibility change ends the current guest's pick
-  }, [runtimeTabId, url, visible, loading]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new document, tab or visibility change ends the pick; same-document URL changes preserve the note
+  }, [runtimeTabId, visible, loading]);
 
   // Subscribe only while visible; ChatView always owns URL-aware toggle-panel handling.
   const onAnnotateShortcut = useEffectEvent((event?: KeyboardEvent, sourceTabId?: string) => {
@@ -1042,6 +1047,7 @@ export function PreviewView({
         <PreviewAnnotationComposer
           key={review.annotation.id}
           review={review}
+          sourceChanged={review.annotation.pageUrl !== url}
           threadRef={threadRef}
           tabId={runtimeTabId}
           zoomFactor={layoutZoomFactor}
@@ -1049,15 +1055,6 @@ export function PreviewView({
           onSubmit={submitAnnotation}
           onCancel={() => finishAnnotation(true)}
         />
-      ) : pickActive ? (
-        <div className="pointer-events-none absolute inset-x-0 top-2 z-40 flex justify-center px-2">
-          <div
-            role="status"
-            className="max-w-full rounded-xl border border-border bg-popover px-3 py-1.5 text-center text-xs text-popover-foreground shadow-md"
-          >
-            <T>Click to pin or drag an area. ↑ ↓ select an element. Hold Space to use the page.</T>
-          </div>
-        </div>
       ) : null}
       {runtimeTabId &&
       desktopOverlay &&
@@ -1113,6 +1110,17 @@ export function PreviewView({
         }
         onPickElement={openOnDevice ? () => void handleMoveTab() : handlePickElement}
         openOnDevice={openOnDevice}
+        annotationHint={
+          review ? (
+            canSendAnnotation ? (
+              gt("Enter adds to the draft. Command/Ctrl+Enter sends the draft.")
+            ) : (
+              gt("Enter adds to the draft.")
+            )
+          ) : (
+            <T>Click to pin or drag an area. ↑ ↓ select an element. Hold Space to use the page.</T>
+          )
+        }
         pickActive={pickActive}
         pickDisabledReason={pickActive ? undefined : pickDisabledReason}
         pickShortcutLabel={shortcutLabelForCommand(keybindings, "preview.annotate", {

@@ -57,6 +57,8 @@ it.each([
   { kind: "image", edit: "question" },
   { kind: "image", edit: "annotation" },
   { kind: "image", edit: "delete-annotation" },
+  { kind: "image", edit: "reference" },
+  { kind: "image", edit: "delete-reference" },
 ] as const)("settles a delayed $kind import after $edit", async ({ kind, edit }) => {
   const target = DraftId.make(`clipboard-${kind}-${edit}`);
   const store = useComposerDraftStore.getState();
@@ -148,9 +150,15 @@ it.each([
     comment: "Check this",
     targetSummary: "Page",
     styleChanges: [],
-    screenshotContextId: contextId,
+    ...(edit === "reference" || edit === "delete-reference"
+      ? { referenceImageContextIds: [contextId] }
+      : { screenshotContextId: contextId }),
   } satisfies ComposerContextRecord;
-  const annotated = edit === "annotation" || edit === "delete-annotation";
+  const annotated =
+    edit === "annotation" ||
+    edit === "delete-annotation" ||
+    edit === "reference" ||
+    edit === "delete-reference";
   let pastedPrompt = "";
   await act(async () => {
     const remapped = importer.importContextRecords(
@@ -171,6 +179,7 @@ it.each([
   await act(() => {
     if (
       edit !== "annotation" &&
+      edit !== "reference" &&
       edit !== "retain" &&
       edit !== "cached" &&
       edit !== "question" &&
@@ -193,6 +202,8 @@ it.each([
   const draft = store.getComposerDraft(target)!;
   expect(draft.prompt).toBe(promptRef.current);
   const attachments = kind === "file" ? draft.files : draft.images;
+  if (edit === "reference")
+    expect(draft.previewAnnotations[0]?.referenceImageIds).toEqual([draft.images[0]?.id]);
   if (kind === "image" && edit === "retain")
     expect(draft.images[0]?.source).toEqual(
       attachment.kind === "image" ? attachment.source : undefined,
@@ -201,6 +212,7 @@ it.each([
     edit === "undo" ||
       edit === "retain" ||
       edit === "annotation" ||
+      edit === "reference" ||
       edit === "cached" ||
       edit === "question"
       ? ["notes.txt"]

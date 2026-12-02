@@ -524,6 +524,7 @@ export function useComposerStash(input: {
     const prompt = endsWithChip ? `${trimmedPrompt} ` : trimmedPrompt;
     const attachmentDraft = readAttachmentDraft();
     const images = [...attachmentDraft.images];
+    const imageIds = new Set(images.map((image) => image.id));
     const files = [...attachmentDraft.files];
     const stashedRecords: ComposerContextRecord[] = [
       ...(replyTo ? [replyTo] : []),
@@ -532,11 +533,7 @@ export function useComposerStash(input: {
       ...readTerminalContexts().map(terminalContextRecord),
       ...composerReviewComments.map(reviewCommentContextRecord),
       ...composerPreviewAnnotations.map((annotation) =>
-        previewAnnotationContextRecord(annotation, {
-          screenshotContextId: images.some((image) => image.id === annotation.id)
-            ? annotation.id
-            : undefined,
-        }),
+        previewAnnotationContextRecord(annotation, imageIds),
       ),
     ];
     if (prompt.length === 0 && images.length === 0 && files.length === 0) {

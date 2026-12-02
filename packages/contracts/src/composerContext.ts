@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 
-import { SnapShotSource } from "./chatAttachment.ts";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS, SnapShotSource } from "./chatAttachment.ts";
 
 import { AssistantCitation } from "./assistantCitations.ts";
 import {
@@ -150,6 +150,13 @@ export const ElementContextRecord = Schema.Struct({
 });
 export type ElementContextRecord = typeof ElementContextRecord.Type;
 
+const AnnotationRect = Schema.Struct({
+  x: Schema.Finite,
+  y: Schema.Finite,
+  width: Schema.Finite.check(Schema.isGreaterThan(0)),
+  height: Schema.Finite.check(Schema.isGreaterThan(0)),
+});
+
 // `optionalKey` rejects explicit undefined within one record, so only that record is dropped.
 export const PreviewAnnotationContextRecord = Schema.Struct({
   ...recordBase,
@@ -163,14 +170,8 @@ export const PreviewAnnotationContextRecord = Schema.Struct({
   elements: Schema.optionalKey(Schema.Array(ElementContextDetails).check(Schema.isMaxLength(50))),
   elementIds: Schema.optionalKey(Schema.Array(ShortString).check(Schema.isMaxLength(50))),
   regionCount: Schema.optionalKey(NonNegativeInt),
-  regionRect: Schema.optionalKey(
-    Schema.Struct({
-      x: Schema.Finite,
-      y: Schema.Finite,
-      width: Schema.Finite.check(Schema.isGreaterThan(0)),
-      height: Schema.Finite.check(Schema.isGreaterThan(0)),
-    }),
-  ),
+  regionRect: Schema.optionalKey(AnnotationRect),
+  viewport: Schema.optionalKey(AnnotationRect),
   strokeCount: Schema.optionalKey(NonNegativeInt),
   styleChangeDetails: Schema.optionalKey(
     Schema.Array(
@@ -184,6 +185,9 @@ export const PreviewAnnotationContextRecord = Schema.Struct({
     ).check(Schema.isMaxLength(200)),
   ),
   screenshotContextId: Schema.optionalKey(ComposerContextId),
+  referenceImageContextIds: Schema.optionalKey(
+    Schema.Array(ComposerContextId).check(Schema.isMaxLength(PROVIDER_SEND_TURN_MAX_ATTACHMENTS)),
+  ),
 });
 export type PreviewAnnotationContextRecord = typeof PreviewAnnotationContextRecord.Type;
 

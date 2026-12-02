@@ -54,6 +54,7 @@ async function prepareReviewImage(source: File): Promise<ComposerImageAttachment
 
 export function PreviewAnnotationComposer({
   review,
+  sourceChanged,
   threadRef,
   tabId,
   zoomFactor,
@@ -62,6 +63,7 @@ export function PreviewAnnotationComposer({
   onCancel,
 }: {
   review: AnnotationReview;
+  sourceChanged: boolean;
   threadRef: ScopedThreadRef;
   tabId: string;
   zoomFactor: number;
@@ -97,12 +99,13 @@ export function PreviewAnnotationComposer({
   });
   const content = useBrowserSurfaceStore((s) => s.byTabId[tabId]?.content ?? null);
   const scale = zoomFactor * (content?.scale ?? 1);
-  const target = annotation.elements[0]?.rect ?? annotation.regions[0]?.rect;
+  const region = annotation.regions[0]?.rect;
+  const target = region ?? annotation.elements[0]?.rect;
   const x = (target?.x ?? 0) * scale + (content?.x ?? 0) - (content?.scrollLeft ?? 0);
   const y = (target?.y ?? 0) * scale + (content?.y ?? 0) - (content?.scrollTop ?? 0);
   const width = (target?.width ?? 1) * scale;
   const height = (target?.height ?? 1) * scale;
-  const point = !annotatedArea(annotation);
+  const point = region?.width === 1 && region.height === 1;
   const anchorX = x + width;
   const anchorY = y + height;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keep the measured note inside the browser slot as the field or attachments grow
@@ -165,10 +168,14 @@ export function PreviewAnnotationComposer({
         setError(capacityError);
         return;
       }
+      const referenceImageIds = images
+        .filter((image) => image.id !== annotation.id)
+        .map((image) => image.id);
       onSubmit(
         {
           ...annotation,
           comment: text.trim(),
+          ...(referenceImageIds.length ? { referenceImageIds } : {}),
           screenshot: images.some((image) => image.id === annotation.id)
             ? annotation.screenshot
             : null,
@@ -181,6 +188,7 @@ export function PreviewAnnotationComposer({
   return (
     <div ref={layer} className="pointer-events-auto absolute inset-0 z-40 overflow-hidden">
       <div
+        hidden={sourceChanged}
         aria-hidden="true"
         className={
           point
@@ -216,6 +224,7 @@ export function PreviewAnnotationComposer({
           e.preventDefault();
           e.stopPropagation();
           setDragging(false);
+          textarea.current?.focus({ preventScroll: true });
           void addFiles(Array.from(e.dataTransfer.files));
         }}
       >
@@ -253,6 +262,7 @@ export function PreviewAnnotationComposer({
                 onChange={(e) => {
                   const files = Array.from(e.currentTarget.files ?? []);
                   e.currentTarget.value = "";
+                  textarea.current?.focus({ preventScroll: true });
                   void addFiles(files);
                 }}
               />
@@ -268,6 +278,11 @@ export function PreviewAnnotationComposer({
             </>
           }
         >
+          {sourceChanged && (
+            <p className="mb-1 truncate px-1.5 text-xs text-muted-foreground">
+              {annotation.pageUrl}
+            </p>
+          )}
           {images.length > 0 && (
             <div className="mb-1 flex gap-1.5 overflow-x-auto p-1">
               {images.map((image) => {
@@ -284,7 +299,11 @@ export function PreviewAnnotationComposer({
                       size="icon-tiny"
                       className="absolute -top-1 -right-1"
                       aria-label={gt("Remove {name}", { name: label })}
-                      onClick={() => setImages(images.filter((item) => item.id !== image.id))}
+                      onPointerDown={(event) => event.preventDefault()}
+                      onClick={() => {
+                        setImages((current) => current.filter((item) => item.id !== image.id));
+                        textarea.current?.focus({ preventScroll: true });
+                      }}
                     >
                       <XIcon />
                     </Button>
@@ -302,9 +321,4 @@ export function PreviewAnnotationComposer({
       </div>
     </div>
   );
-}
-
-function annotatedArea(annotation: PreviewAnnotationPayload) {
-  const rect = annotation.regions[0]?.rect;
-  return annotation.elements.length > 0 || (rect && (rect.width > 1 || rect.height > 1));
 }

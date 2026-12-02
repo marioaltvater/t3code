@@ -1,5 +1,5 @@
 interface PickScope<E> {
-  elementsFromPoint(x: number, y: number): ReadonlyArray<E>;
+  elementsFromPoint?(x: number, y: number): ReadonlyArray<E>;
   contains(node: NoInfer<E>): boolean;
 }
 
@@ -12,7 +12,13 @@ export function pickElementAtPoint<E extends { readonly shadowRoot: PickScope<E>
   y: number,
   isExcluded: (element: E) => boolean,
 ): E | null {
-  for (const candidate of scope.elementsFromPoint(x, y)) {
+  let hits: ReadonlyArray<E>;
+  try {
+    hits = scope.elementsFromPoint?.(x, y) ?? [];
+  } catch {
+    return null;
+  }
+  for (const candidate of hits) {
     if (!scope.contains(candidate) || isExcluded(candidate)) continue;
     const inner =
       candidate.shadowRoot && pickElementAtPoint(candidate.shadowRoot, x, y, isExcluded);

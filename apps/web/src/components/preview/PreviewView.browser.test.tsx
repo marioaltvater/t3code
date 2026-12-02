@@ -434,6 +434,8 @@ describe("PreviewView", () => {
     await userEvent.click(page.getByRole("button", { name: "Annotate preview" }));
     const dialog = page.getByRole("dialog", { name: "Browser annotation" });
     await dialog.getByRole("button", { name: "Remove Annotation screenshot" }).click();
+    const field = dialog.getByRole("textbox");
+    await expect.element(field).toHaveFocus();
     const bytes = Uint8Array.from(atob(png), (char) => char.charCodeAt(0));
     const files = new DataTransfer();
     files.items.add(new File([bytes], "reference.png", { type: "image/png" }));
@@ -441,12 +443,17 @@ describe("PreviewView", () => {
       dialog.element().dispatchEvent(new DragEvent("drop", { bubbles: true, dataTransfer: files }));
     });
     await expect.element(dialog.getByRole("img", { name: "reference.png" })).toBeVisible();
-    const field = dialog.getByRole("textbox");
-    await field.fill("Use this reference");
+    await expect.element(field).toHaveFocus();
+    await userEvent.keyboard("Use this reference");
     expect(addImages).not.toHaveBeenCalled();
     await userEvent.keyboard("{Control>}{Enter}{/Control}");
     expect(onSend).toHaveBeenCalledExactlyOnceWith(
-      { ...picked, screenshot: null, comment: "Use this reference" },
+      {
+        ...picked,
+        screenshot: null,
+        comment: "Use this reference",
+        referenceImageIds: [addImages.mock.calls[0]![1][0]!.id],
+      },
       null,
     );
     const [ref, images] = addImages.mock.calls[0]!;

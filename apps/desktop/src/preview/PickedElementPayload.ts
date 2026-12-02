@@ -1,4 +1,8 @@
-import type { PickedElementPayload, PreviewAnnotationPayload } from "@t3tools/contracts";
+import type {
+  PickedElementPayload,
+  PreviewAnnotationPayload,
+  PreviewAnnotationRect,
+} from "@t3tools/contracts";
 
 function isStringOrNull(value: unknown): value is string | null {
   return value === null || typeof value === "string";
@@ -36,7 +40,7 @@ export function isPickedElementPayload(value: unknown): value is PickedElementPa
   return true;
 }
 
-function isRect(value: unknown): boolean {
+function isRect(value: unknown): value is PreviewAnnotationRect {
   if (typeof value !== "object" || value === null) return false;
   const rect = value as Record<string, unknown>;
   return ["x", "y", "width", "height"].every(
@@ -64,6 +68,10 @@ export function isPreviewAnnotationPayload(value: unknown): value is PreviewAnno
   if (typeof annotation["comment"] !== "string") return false;
   if (typeof annotation["createdAt"] !== "string") return false;
   if (annotation["screenshot"] !== null) return false;
+  if (annotation["referenceImageIds"] !== undefined) return false;
+  const viewport = annotation["viewport"];
+  if (viewport !== undefined && (!isRect(viewport) || viewport.width <= 0 || viewport.height <= 0))
+    return false;
 
   const elements = annotation["elements"];
   if (!Array.isArray(elements)) return false;

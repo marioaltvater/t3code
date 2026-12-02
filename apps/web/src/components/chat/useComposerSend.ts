@@ -1259,32 +1259,26 @@ export function useComposerSend(input: ComposerSendInput) {
       // A draft edited since send, or a paste still landing in it, is no longer the message
       // the user sent.
       const attachmentIdsAtSend = composerAttachmentsSnapshot.map((attachment) => attachment.id);
-      // A direct annotation send writes its image and reference into the draft as it sends,
-      // so the live draft may still lack them; anything else differing is a real edit.
-      const annotationImageId = directAnnotation?.image?.id;
-      const attachmentIdsBeforeAnnotation = attachmentIdsAtSend.filter(
-        (id) => id !== annotationImageId,
-      );
       const sameIds = (left: ReadonlyArray<string>, right: ReadonlyArray<string>) =>
         left.length === right.length && left.every((id, index) => id === right[index]);
       const draftChangedSinceSend = () => {
         const liveDraft = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
         const onCurrentThread = isCurrentRouteThread();
         if (onCurrentThread && composerRef.current?.hasPendingAttachments() === true) return true;
-        const sendContext = onCurrentThread ? composerRef.current?.getSendContext() : undefined;
+        // A note writes all reviewed images to the store before the composer can render them.
+        const sendContext =
+          onCurrentThread && !directAnnotation ? composerRef.current?.getSendContext() : undefined;
         const attachmentIds = sendContext
           ? [...sendContext.images, ...sendContext.files].map((attachment) => attachment.id)
           : liveDraft
             ? [...liveDraft.images, ...liveDraft.files].map((attachment) => attachment.id)
             : attachmentIdsAtSend;
-        const livePrompt = onCurrentThread
-          ? promptRef.current
-          : (liveDraft?.prompt ?? promptAtSend);
+        const livePrompt =
+          onCurrentThread && !directAnnotation
+            ? promptRef.current
+            : (liveDraft?.prompt ?? promptAtSend);
         const promptUnchanged = livePrompt === promptAtSend || livePrompt === promptForSend;
-        const attachmentsUnchanged =
-          sameIds(attachmentIds, attachmentIdsAtSend) ||
-          (annotationImageId !== undefined &&
-            sameIds(attachmentIds, attachmentIdsBeforeAnnotation));
+        const attachmentsUnchanged = sameIds(attachmentIds, attachmentIdsAtSend);
         // The reply is not in the prompt, so cancelling or changing it is checked on its own.
         const liveReply = liveDraft?.replyTo ?? null;
         return !promptUnchanged || !attachmentsUnchanged || liveReply !== replyTo;

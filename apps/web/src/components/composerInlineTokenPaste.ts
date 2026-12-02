@@ -10,13 +10,13 @@ import {
   decodeComposerContextClipboardHtml,
 } from "@t3tools/shared/composerContextClipboard";
 import {
-  collectComposerContextReferences,
   formatComposerContextReference,
   replaceComposerContextReferences,
   threadLinkContextReferences,
 } from "@t3tools/shared/composerContextReferences";
 
 import { readThreadShell } from "~/state/entities";
+import { selectedComposerContextRecords } from "~/lib/composerContextRecords";
 
 const threadTitle = (ref: ScopedThreadRef) => readThreadShell(ref)?.title;
 
@@ -42,25 +42,14 @@ export function readPastedComposerContext(
     decodedFragment?.source ??
     (threads.records[0] ? { environmentId: threads.records[0].environmentId } : null);
   if (source === null) return null;
-  const pastedIds = new Set<string>(
-    collectComposerContextReferences(threads.text).map((occurrence) => occurrence.contextId),
-  );
   const records = new Map<string, ComposerContextRecord>();
   for (const record of [...(decodedFragment?.records ?? []), ...threads.records]) {
-    if (
-      record.kind === "preview-annotation" &&
-      !("payload" in record) &&
-      pastedIds.has(record.contextId) &&
-      record.screenshotContextId
-    ) {
-      pastedIds.add(record.screenshotContextId);
-    }
     records.set(record.contextId, record);
   }
   return {
     version: 1,
     source,
-    records: [...records.values()].filter((record) => pastedIds.has(record.contextId)),
+    records: selectedComposerContextRecords(threads.text, [...records.values()]),
   };
 }
 

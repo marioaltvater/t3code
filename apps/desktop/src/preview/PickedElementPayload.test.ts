@@ -101,6 +101,19 @@ function validAnnotation(overrides?: Record<string, unknown>): Record<string, un
 }
 
 describe("isPreviewAnnotationPayload", () => {
+  it("accepts finite viewport coordinates and reserves attached-image ids for the renderer", () => {
+    const viewport = { x: -4, y: 390, width: 900, height: 700 };
+    expect(isPreviewAnnotationPayload(validAnnotation({ viewport }))).toBe(true);
+    expect(
+      isPreviewAnnotationPayload(validAnnotation({ viewport: { ...viewport, width: 0 } })),
+    ).toBe(false);
+    expect(
+      isPreviewAnnotationPayload(validAnnotation({ viewport: { ...viewport, y: Infinity } })),
+    ).toBe(false);
+    expect(isPreviewAnnotationPayload(validAnnotation({ referenceImageIds: ["other"] }))).toBe(
+      false,
+    );
+  });
   it("rejects screenshots supplied by the guest preload", () => {
     expect(isPreviewAnnotationPayload(validAnnotation({ screenshot: { dataUrl: "bad" } }))).toBe(
       false,

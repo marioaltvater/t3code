@@ -1459,14 +1459,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   );
   const buildContextClipboardFragment = (contextIds: ReadonlyArray<string>): string | null => {
     const wanted = new Set(contextIds);
+    const availableImages = new Set(composerImages.map((image) => image.id));
     const copiedFiles = new Map<string, File>();
     for (const annotation of composerPreviewAnnotations) {
-      if (
-        wanted.has(previewAnnotationContextId(annotation.id)) &&
-        composerImages.some((image) => image.id === annotation.id)
-      ) {
-        wanted.add(toKindScopedComposerContextId("image", annotation.id));
-      }
+      if (!wanted.has(previewAnnotationContextId(annotation.id))) continue;
+      for (const id of [annotation.id, ...(annotation.referenceImageIds ?? [])])
+        if (availableImages.has(id)) wanted.add(toKindScopedComposerContextId("image", id));
     }
     const records: ComposerContextRecord[] = [
       ...composerTerminalContexts
@@ -1479,13 +1477,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         .map(reviewCommentContextRecord),
       ...composerPreviewAnnotations
         .filter((a) => wanted.has(previewAnnotationContextId(a.id)))
-        .map((annotation) =>
-          previewAnnotationContextRecord(annotation, {
-            screenshotContextId: composerImages.some((image) => image.id === annotation.id)
-              ? annotation.id
-              : undefined,
-          }),
-        ),
+        .map((annotation) => previewAnnotationContextRecord(annotation, availableImages)),
       ...[...composerImages, ...composerFiles]
         .filter((attachment) =>
           wanted.has(toKindScopedComposerContextId(attachment.type, attachment.id)),

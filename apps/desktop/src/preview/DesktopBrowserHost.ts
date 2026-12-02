@@ -503,8 +503,7 @@ export const make = Effect.gen(function* () {
     // Read when the pointer queue reaches the event: a guest the window shows routes its own input.
     const routeMouse: PointerRoute = (params) =>
       shownTabs.get(keyOf(tab.key)) === true ? Promise.resolve(null) : routeHidden(params);
-    // The annotation overlay lives in the guest and takes any input sent there as the
-    // person's at this window, so relayed input waits until they finish.
+    // Keep the page still under the person's selection and its anchored note.
     const annotated = (method: string) =>
       method.startsWith("Input.") && tab.debuggee.annotating?.() === true;
     const send = async (method: string, params: Record<string, unknown>, sessionId?: string) => {

@@ -32,6 +32,18 @@ it("keeps keyboard focus on a sidebar row on window return, but not a clicked ro
   );
 });
 
+it("keeps focus on the browser action when the Electron guest returns focus", async () => {
+  const preview = document.createElement("section");
+  preview.dataset.previewView = "";
+  const action = preview.appendChild(document.createElement("button"));
+  document.body.append(preview);
+  using _preview = { [Symbol.dispose]: () => preview.remove() };
+  await userEvent.click(action);
+  expect(shouldRefocusComposerOnWindowFocus(document.activeElement, document.getSelection())).toBe(
+    false,
+  );
+});
+
 it("leaves a text selection in the timeline alone on window return", async () => {
   const timeline = document.createElement("div");
   timeline.tabIndex = -1;

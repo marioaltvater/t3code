@@ -334,7 +334,10 @@ function formatElementDetails(element: ElementContextDetails): string[] {
   return lines;
 }
 
-function formatComposerContextProviderPayload(record: KnownComposerContextRecord): string {
+function formatComposerContextProviderPayload(
+  record: KnownComposerContextRecord,
+  images: ReadonlyMap<ComposerContextId, string>,
+): string {
   switch (record.kind) {
     case "image":
     case "file":
@@ -361,13 +364,24 @@ function formatComposerContextProviderPayload(record: KnownComposerContextRecord
       ];
       if (record.comment.trim()) lines.push(`comment: ${record.comment.trim()}`);
       if (record.targetSummary) lines.push(`targets: ${record.targetSummary}`);
+      if (record.viewport) {
+        const { x, y, width, height } = record.viewport;
+        lines.push(`viewport: ${width} × ${height} CSS px, scrolled to (${x}, ${y})`);
+      }
       if (record.styleChanges.length > 0) {
         lines.push(
           "requested visual changes:",
           ...record.styleChanges.map((change) => `- ${change}`),
         );
       }
-      if (record.screenshotContextId) lines.push(`screenshot: ref=${record.screenshotContextId}`);
+      if (record.screenshotContextId) {
+        const image = images.get(record.screenshotContextId);
+        lines.push(`screenshot: ref=${record.screenshotContextId}${image ? ` (${image})` : ""}`);
+      }
+      for (const id of record.referenceImageContextIds ?? []) {
+        const image = images.get(id);
+        if (image) lines.push(`reference image: ${image} (ref=${id})`);
+      }
       for (const [index, element] of (record.elements ?? []).entries()) {
         lines.push(`element ${index + 1}:`, indent(formatElementDetails(element).join("\n")));
       }
@@ -427,13 +441,14 @@ function formatEnvelopeEntry(
   kind: ComposerContextKind,
   contextId: ComposerContextId,
   record: ComposerContextRecord | undefined,
+  images: ReadonlyMap<ComposerContextId, string>,
 ): string {
   const open = `<${CONTEXT_ENTRY_TAG} kind="${escapeAttribute(kind)}" id="${escapeAttribute(contextId)}"`;
   if (!record) return `${open} unavailable="true"/>`;
   const body =
     "payload" in record
       ? JSON.stringify(record.payload)
-      : formatComposerContextProviderPayload(record);
+      : formatComposerContextProviderPayload(record, images);
   return `${open}>\n${escapeComposerContextPayloadText(body)}\n</${CONTEXT_ENTRY_TAG}>`;
 }
 
@@ -444,8 +459,11 @@ export function projectComposerContextForProvider(input: {
   const occurrences = collectComposerContextReferences(input.text);
   if (occurrences.length === 0) return expandAssistantCitationsForProvider(input.text);
   const recordsById = new Map<ComposerContextId, ComposerContextRecord | undefined>();
+  const images = new Map<ComposerContextId, string>();
   for (const record of input.records) {
     recordsById.set(record.contextId, recordsById.has(record.contextId) ? undefined : record);
+    if (record.kind === "image" && !("payload" in record))
+      images.set(record.contextId, `#${images.size + 1} ${record.name}`);
   }
   const body = expandAssistantCitationsForProvider(
     replaceComposerContextReferences(input.text, (occurrence) =>
@@ -466,6 +484,7 @@ export function projectComposerContextForProvider(input: {
       record?.kind ?? occurrence.kind,
       occurrence.contextId,
       record,
+      images,
     );
     entries.push(entry);
   }

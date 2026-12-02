@@ -428,7 +428,7 @@ function previewAnnotationTargetSummary(
 ): string {
   const parts: string[] = [];
   const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
-  if (annotation.elements.length > 0)
+  if (annotation.elements.length > 0 && !(regionRect?.width === 1 && regionRect.height === 1))
     parts.push(plural(annotation.elements.length, "selected element"));
   if (regionRect) {
     const { x, y, width, height } = regionRect;
@@ -446,10 +446,11 @@ function previewAnnotationTargetSummary(
 
 export function previewAnnotationContextRecord(
   annotation: PreviewAnnotationPayload,
-  options?: { screenshotContextId?: string | undefined },
+  availableImages?: ReadonlySet<string>,
 ): PreviewAnnotationContextRecord {
   const rect = annotation.regions.length === 1 ? annotation.regions[0]?.rect : undefined;
   const regionRect = rect && rect.width > 0 && rect.height > 0 ? rect : undefined;
+  const references = annotation.referenceImageIds?.filter((id) => availableImages?.has(id));
   const targets = annotation.elements.flatMap((target) => {
     const element = normalizeElementContextSelection(target.element);
     return element ? [{ id: target.id, element }] : [];
@@ -482,9 +483,17 @@ export function previewAnnotationContextRecord(
     styleChangeDetails: annotation.styleChanges.map((change) => ({ ...change })),
     ...(annotation.regions.length > 0 ? { regionCount: annotation.regions.length } : {}),
     ...(regionRect ? { regionRect } : {}),
+    ...(annotation.viewport ? { viewport: annotation.viewport } : {}),
+    ...(references?.length
+      ? {
+          referenceImageContextIds: references.map((id) =>
+            toKindScopedComposerContextId("image", id),
+          ),
+        }
+      : {}),
     ...(annotation.strokes.length > 0 ? { strokeCount: annotation.strokes.length } : {}),
-    ...(options?.screenshotContextId !== undefined
-      ? { screenshotContextId: toKindScopedComposerContextId("image", options.screenshotContextId) }
+    ...(availableImages?.has(annotation.id)
+      ? { screenshotContextId: toKindScopedComposerContextId("image", annotation.id) }
       : {}),
   };
 }
@@ -569,7 +578,7 @@ export function buildMessageContext(input: {
   replyTo?: ResponseContextRecord | null;
   attachments?: ReadonlyArray<BoundComposerAttachment>;
 }): OrchestrationMessageContext | undefined {
-  const screenshotAttachmentIds = new Set(
+  const imageIds = new Set(
     (input.attachments ?? []).flatMap(({ attachment }) =>
       attachment.type === "image" ? [attachment.id] : [],
     ),
@@ -581,9 +590,7 @@ export function buildMessageContext(input: {
     ...(input.environmentContexts ?? []),
     ...(input.replyTo ? [input.replyTo] : []),
     ...input.previewAnnotations.map((annotation) =>
-      previewAnnotationContextRecord(annotation, {
-        screenshotContextId: screenshotAttachmentIds.has(annotation.id) ? annotation.id : undefined,
-      }),
+      previewAnnotationContextRecord(annotation, imageIds),
     ),
     ...(input.attachments ?? []).map(attachmentContextRecord),
   ];
@@ -615,6 +622,22 @@ export interface ResolvedUserMessageContext {
   recordsById: ReadonlyMap<string, ComposerContextRecord>;
 }
 
+export function selectedComposerContextRecords(
+  text: string,
+  records: ReadonlyArray<ComposerContextRecord>,
+) {
+  const ids = new Set(
+    collectComposerContextReferences(text).map((reference) => reference.contextId),
+  );
+  for (const record of records) {
+    if (record.kind !== "preview-annotation" || "payload" in record || !ids.has(record.contextId))
+      continue;
+    if (record.screenshotContextId) ids.add(record.screenshotContextId);
+    for (const id of record.referenceImageContextIds ?? []) ids.add(id);
+  }
+  return records.filter((record) => ids.has(record.contextId));
+}
+
 export function selectedMessageContextFragment(input: {
   readonly markdown: string;
   readonly records: ReadonlyArray<ComposerContextRecord>;
@@ -622,10 +645,7 @@ export function selectedMessageContextFragment(input: {
   readonly threadId?: ThreadId;
   readonly messageId: MessageId;
 }): string | null {
-  const selectedIds = new Set(
-    collectComposerContextReferences(input.markdown).map((occurrence) => occurrence.contextId),
-  );
-  const records = input.records.filter((record) => selectedIds.has(record.contextId));
+  const records = selectedComposerContextRecords(input.markdown, input.records);
   if (records.length === 0) return null;
   return encodeComposerContextFragment({
     version: 1,
@@ -694,6 +714,14 @@ export function previewAnnotationFromRecord(
     pageUrl: record.pageUrl,
     pageTitle: record.pageTitle,
     comment: record.comment,
+    ...(record.viewport ? { viewport: record.viewport } : {}),
+    ...(record.referenceImageContextIds
+      ? {
+          referenceImageIds: record.referenceImageContextIds.map((id) =>
+            producerIdFromComposerContextId("image", id),
+          ),
+        }
+      : {}),
     elements: (record.elements ?? []).map((element, index) => ({
       id: record.elementIds?.[index] ?? `${record.contextId}-element-${index + 1}`,
       rect: { x: 0, y: 0, width: 0, height: 0 },

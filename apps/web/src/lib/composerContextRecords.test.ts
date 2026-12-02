@@ -187,7 +187,14 @@ describe("composerContextRecords", () => {
           diff: "",
         },
       ],
-      previewAnnotations: [{ ...annotation, id }],
+      previewAnnotations: [
+        {
+          ...annotation,
+          id,
+          referenceImageIds: ["removed", "reference"],
+          viewport: { x: 0, y: 20, width: 800, height: 400 },
+        },
+      ],
       attachments: [
         {
           attachment: {
@@ -212,12 +219,37 @@ describe("composerContextRecords", () => {
           },
           attachmentId: "uploaded-file",
         },
+        {
+          attachment: {
+            type: "image",
+            id: "reference",
+            name: "ref.png",
+            mimeType: "image/png",
+            sizeBytes: 1,
+            file: new File(["x"], "ref.png"),
+            previewUrl: "blob:reference",
+          },
+          attachmentId: "uploaded-reference",
+        },
       ],
     })!;
-    expect(decodeMessageContext(context).records).toHaveLength(5);
+    expect(decodeMessageContext(context).records).toHaveLength(6);
     const preview = context.records.find((record) => record.kind === "preview-annotation");
     const image = context.records.find((record) => record.kind === "image");
-    expect(preview).toMatchObject({ screenshotContextId: image!.contextId });
+    expect(preview).toMatchObject({
+      screenshotContextId: image!.contextId,
+      referenceImageContextIds: ["image_reference"],
+      viewport: { x: 0, y: 20, width: 800, height: 400 },
+    });
+    const fragment = selectedMessageContextFragment({
+      markdown: `[note](t3-context://v1/preview-annotation/${preview!.contextId})`,
+      environmentId: EnvironmentId.make("env"),
+      messageId: MessageId.make("msg"),
+      records: context.records,
+    });
+    expect(fragment).toContain("uploaded-reference");
+    expect(fragment).toContain("uploaded-image");
+    expect(fragment).not.toContain("uploaded-file");
     expect(image).toMatchObject({ attachmentId: "uploaded-image" });
   });
 

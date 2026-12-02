@@ -45,7 +45,8 @@ interface Props {
   onPictureInPicture?: (() => void) | undefined;
   pictureInPicture?: boolean | undefined;
   pictureInPictureDisabled?: boolean | undefined;
-  onPickElement: () => void;
+  onPickElement: (trigger: HTMLButtonElement) => void;
+  annotationHint: ReactNode;
   openOnDevice: boolean;
   pickActive?: boolean | undefined;
   pickDisabledReason?: string | undefined;
@@ -77,6 +78,7 @@ export function PreviewChromeRow({
   pictureInPicture,
   pictureInPictureDisabled,
   onPickElement,
+  annotationHint,
   openOnDevice,
   pickActive,
   pickDisabledReason,
@@ -115,139 +117,151 @@ export function PreviewChromeRow({
         className="flex h-10 min-h-10 shrink-0 items-center gap-1 border-b border-border/60 bg-background px-2 in-data-[preview-panel-mode=inline]:mb-3 in-data-[preview-panel-mode=inline]:h-7 in-data-[preview-panel-mode=inline]:min-h-7 in-data-[preview-panel-mode=inline]:border-b-transparent"
         data-surface-subheader
       >
-        <div className="flex items-center gap-0.5" role="group" aria-label={gt("Navigation")}>
-          <SharedTooltipTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                onClick={canGoBack ? onBack : NOOP}
-                disabled={!canGoBack}
-                aria-label={gt("Back", { $context: "browser navigation" })}
-                type="button"
-              />
-            }
-            label={
-              <>
-                <T context="browser navigation">Back</T>
-              </>
-            }
+        {pickActive && (
+          <p
+            role="status"
+            className="line-clamp-2 min-w-0 flex-1 text-xs leading-tight text-muted-foreground"
           >
-            <ArrowLeft />
-          </SharedTooltipTrigger>
-          <SharedTooltipTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                onClick={canGoForward ? onForward : NOOP}
-                disabled={!canGoForward}
-                aria-label={gt("Forward", { $context: "browser navigation" })}
-                type="button"
-              />
-            }
-            label={
-              <>
-                <T context="browser navigation">Forward</T>
-              </>
-            }
-          >
-            <ArrowRight />
-          </SharedTooltipTrigger>
-          <SharedTooltipTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                onClick={refreshDisabled ? NOOP : loading ? onStopLoading : onRefresh}
-                disabled={refreshDisabled}
-                aria-label={
-                  loading ? gt("Stop", { $context: "stop loading the page" }) : gt("Refresh")
-                }
-                type="button"
-              />
-            }
-            label={loading ? gt("Stop", { $context: "stop loading the page" }) : gt("Refresh")}
-          >
-            <RefreshIcon refreshing={loading} />
-          </SharedTooltipTrigger>
-        </div>
-
-        {leadingActions}
-
-        <InputGroup variant="ghost" className="group/address h-7 flex-1">
-          <Tooltip>
-            <TooltipTrigger
+            {annotationHint}
+          </p>
+        )}
+        <div className={pickActive ? "hidden" : "contents"}>
+          <div className="flex items-center gap-0.5" role="group" aria-label={gt("Navigation")}>
+            <SharedTooltipTrigger
               render={
-                <InputGroupInput
-                  ref={inputRef}
-                  value={inputFocused ? draft : url}
-                  onChange={(event) => setDraft(event.target.value)}
-                  onFocus={() => {
-                    setDraft(url);
-                    setInputFocused(true);
-                    queueMicrotask(() => inputRef.current?.select());
-                  }}
-                  onBlur={() => {
-                    setInputFocused(false);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.nativeEvent.isComposing || event.keyCode === 229) {
-                      // A trusted Enter would still submit the form implicitly.
-                      if (event.key === "Enter") event.preventDefault();
-                      return;
-                    }
-                    if (event.key === "Enter") submit(event);
-                    if (event.key === "Escape") {
-                      event.preventDefault();
-                      setDraft(url);
-                      inputRef.current?.blur();
-                    }
-                  }}
-                  placeholder={gt("Search or enter URL")}
-                  aria-label={gt("Search or enter URL")}
-                  data-workspace-focus-default
-                  spellCheck={false}
-                  disabled={inputDisabled}
-                  data-preview-url-input
-                  size="sm"
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={canGoBack ? onBack : NOOP}
+                  disabled={!canGoBack}
+                  aria-label={gt("Back", { $context: "browser navigation" })}
+                  type="button"
                 />
               }
-            />
-          </Tooltip>
-          {onOpenInBrowser && !inputFocused ? (
-            <InputGroupAddon align="inline-end">
-              {}
-              <span className="pointer-events-none flex opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100 group-hover/address:pointer-events-auto group-hover/address:opacity-100">
-                <SharedTooltipTrigger
-                  render={
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      onClick={onOpenInBrowser}
-                      aria-label={gt("Open in system browser")}
-                      type="button"
-                    />
+              label={
+                <>
+                  <T context="browser navigation">Back</T>
+                </>
+              }
+            >
+              <ArrowLeft />
+            </SharedTooltipTrigger>
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={canGoForward ? onForward : NOOP}
+                  disabled={!canGoForward}
+                  aria-label={gt("Forward", { $context: "browser navigation" })}
+                  type="button"
+                />
+              }
+              label={
+                <>
+                  <T context="browser navigation">Forward</T>
+                </>
+              }
+            >
+              <ArrowRight />
+            </SharedTooltipTrigger>
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={refreshDisabled ? NOOP : loading ? onStopLoading : onRefresh}
+                  disabled={refreshDisabled}
+                  aria-label={
+                    loading ? gt("Stop", { $context: "stop loading the page" }) : gt("Refresh")
                   }
-                  label={
-                    <>
-                      <T>Open in system browser</T>
-                    </>
-                  }
-                >
-                  <ExternalLink />
-                </SharedTooltipTrigger>
-              </span>
-            </InputGroupAddon>
-          ) : null}
-        </InputGroup>
+                  type="button"
+                />
+              }
+              label={loading ? gt("Stop", { $context: "stop loading the page" }) : gt("Refresh")}
+            >
+              <RefreshIcon refreshing={loading} />
+            </SharedTooltipTrigger>
+          </div>
+
+          {leadingActions}
+
+          <InputGroup variant="ghost" className="group/address h-7 flex-1">
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <InputGroupInput
+                    ref={inputRef}
+                    value={inputFocused ? draft : url}
+                    onChange={(event) => setDraft(event.target.value)}
+                    onFocus={() => {
+                      setDraft(url);
+                      setInputFocused(true);
+                      queueMicrotask(() => inputRef.current?.select());
+                    }}
+                    onBlur={() => {
+                      setInputFocused(false);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.nativeEvent.isComposing || event.keyCode === 229) {
+                        // A trusted Enter would still submit the form implicitly.
+                        if (event.key === "Enter") event.preventDefault();
+                        return;
+                      }
+                      if (event.key === "Enter") submit(event);
+                      if (event.key === "Escape") {
+                        event.preventDefault();
+                        setDraft(url);
+                        inputRef.current?.blur();
+                      }
+                    }}
+                    placeholder={gt("Search or enter URL")}
+                    aria-label={gt("Search or enter URL")}
+                    data-workspace-focus-default
+                    spellCheck={false}
+                    disabled={inputDisabled}
+                    data-preview-url-input
+                    size="sm"
+                  />
+                }
+              />
+            </Tooltip>
+            {onOpenInBrowser && !inputFocused ? (
+              <InputGroupAddon align="inline-end">
+                {}
+                <span className="pointer-events-none flex opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100 group-hover/address:pointer-events-auto group-hover/address:opacity-100">
+                  <SharedTooltipTrigger
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        onClick={onOpenInBrowser}
+                        aria-label={gt("Open in system browser")}
+                        type="button"
+                      />
+                    }
+                    label={
+                      <>
+                        <T>Open in system browser</T>
+                      </>
+                    }
+                  >
+                    <ExternalLink />
+                  </SharedTooltipTrigger>
+                </span>
+              </InputGroupAddon>
+            ) : null}
+          </InputGroup>
+        </div>
 
         <SharedTooltipTrigger
           render={
             <Button
               variant={pickActive ? "secondary" : "ghost"}
               size="xs"
-              onClick={pickDisabledReason ? undefined : onPickElement}
+              onClick={
+                pickDisabledReason ? undefined : (event) => onPickElement(event.currentTarget)
+              }
               aria-disabled={pickDisabledReason ? true : undefined}
               aria-description={pickHint}
               aria-label={pickLabel}
@@ -259,7 +273,9 @@ export function PreviewChromeRow({
             <span className="inline-flex items-center gap-2">
               {pickHint}
               {!openOnDevice && !pickDisabledReason && !pickActive && pickShortcutLabel ? (
-                <Kbd>{pickShortcutLabel}</Kbd>
+                <span className="shrink-0 whitespace-nowrap">
+                  <Kbd>{pickShortcutLabel}</Kbd>
+                </span>
               ) : null}
             </span>
           }
@@ -281,7 +297,7 @@ export function PreviewChromeRow({
               : gt("Annotate", { $context: "button to annotate a browser page" })}
           </span>
         </SharedTooltipTrigger>
-        {onCapture ? (
+        {onCapture && !pickActive ? (
           <SharedTooltipTrigger
             render={
               <Button
@@ -302,7 +318,7 @@ export function PreviewChromeRow({
             ) : null}
           </SharedTooltipTrigger>
         ) : null}
-        {onPictureInPicture ? (
+        {onPictureInPicture && !pickActive ? (
           <SharedTooltipTrigger
             render={
               <Button
@@ -322,7 +338,7 @@ export function PreviewChromeRow({
             <PictureInPicture2 className={cn(pictureInPicture && "text-primary")} />
           </SharedTooltipTrigger>
         ) : null}
-        {trailingActions}
+        {!pickActive && trailingActions}
       </form>
       <div
         aria-hidden

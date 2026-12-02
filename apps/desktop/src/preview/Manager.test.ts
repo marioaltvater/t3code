@@ -1,4 +1,5 @@
 import { it as effectIt } from "@effect/vitest";
+import * as NodeEvents from "node:events";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import type {
@@ -31,6 +32,7 @@ import * as DesktopRendererHistory from "../telemetry/DesktopRendererHistory.ts"
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import * as BrowserSession from "./BrowserSession.ts";
 import * as DesktopBrowserHost from "./DesktopBrowserHost.ts";
+import { ELEMENT_PICKED_CHANNEL } from "./GuestProtocol.ts";
 import * as PreviewManager from "./Manager.ts";
 import * as PreviewPasskeys from "./Passkeys.ts";
 
@@ -2536,65 +2538,99 @@ describe("PreviewManager", () => {
     }).pipe(Effect.provide(managerLayer())),
   );
 
-  effectIt.effect("holds relayed input off a server tab while its annotation is open", () =>
-    Effect.gen(function* () {
-      const host = yield* DesktopBrowserHost.DesktopBrowserHost;
-      const serverTab = { threadId: "thread-1", tabId: "server-tab-1" };
-      const lines = yield* Queue.unbounded<string>();
-      yield* host.events.pipe(
-        Stream.runForEach((line) => Queue.offer(lines, new TextDecoder().decode(line))),
-        Effect.forkScoped,
-      );
-      const contents = Object.assign(
-        makeTestPreviewWebContents(async () => {
-          throw new Error("unused");
-        }, 42),
-        {
-          isDevToolsOpened: () => false,
-          getUserAgent: () => "Electron",
-          isFocused: () => true,
-          focusedFrame: {},
-          once: vi.fn(),
-          ipc: { on: vi.fn(), off: vi.fn(), removeListener: vi.fn() },
-        },
-      );
-      fromId.mockReturnValue(contents);
-      const manager = yield* PreviewManager.PreviewManager;
-      yield* manager.createTab("tab_1", { serverTab });
-      yield* manager.registerWebview("tab_1", 42);
-      expect(yield* Queue.take(lines)).toContain('"type":"attached"');
-      const typeText = (id: number) =>
-        host.handleCommandLine(
-          JSON.stringify({
-            type: "cdp",
-            ...serverTab,
-            message: JSON.stringify({
-              id,
-              method: "Input.insertText",
-              params: { text: "x" },
-              sessionId: "t3-preview-page",
-            }),
-          }),
+  effectIt.effect.each(["cancel", "navigation", "destruction"] as const)(
+    "holds relayed input through review until %s",
+    (end) =>
+      Effect.gen(function* () {
+        const host = yield* DesktopBrowserHost.DesktopBrowserHost;
+        const serverTab = { threadId: "thread-1", tabId: "server-tab-1" };
+        const lines = yield* Queue.unbounded<string>();
+        yield* host.events.pipe(
+          Stream.runForEach((line) => Queue.offer(lines, new TextDecoder().decode(line))),
+          Effect.forkScoped,
         );
-      const typed = () =>
-        vi
-          .mocked(contents.debugger.sendCommand)
-          .mock.calls.filter(([method]) => method === "Input.insertText").length;
+        const events = new NodeEvents.EventEmitter();
+        const ipc = new NodeEvents.EventEmitter();
+        const contents = Object.assign(
+          makeTestPreviewWebContents(
+            async () => ({
+              ...makeStillImage(),
+              toDataURL: () => "data:image/png;base64,cG5n",
+            }),
+            42,
+          ),
+          {
+            isDevToolsOpened: () => false,
+            getUserAgent: () => "Electron",
+            isFocused: () => true,
+            focusedFrame: {},
+            on: events.on.bind(events),
+            once: events.once.bind(events),
+            off: events.off.bind(events),
+            ipc,
+          },
+        );
+        fromId.mockReturnValue(contents);
+        const manager = yield* PreviewManager.PreviewManager;
+        yield* manager.createTab("tab_1", { serverTab });
+        yield* manager.registerWebview("tab_1", 42);
+        expect(yield* Queue.take(lines)).toContain('"type":"attached"');
+        const typeText = (id: number) =>
+          host.handleCommandLine(
+            JSON.stringify({
+              type: "cdp",
+              ...serverTab,
+              message: JSON.stringify({
+                id,
+                method: "Input.insertText",
+                params: { text: "x" },
+                sessionId: "t3-preview-page",
+              }),
+            }),
+          );
+        const typed = () =>
+          vi
+            .mocked(contents.debugger.sendCommand)
+            .mock.calls.filter(([method]) => method === "Input.insertText").length;
 
-      const pick = yield* manager.pickElement("tab_1").pipe(Effect.forkChild);
-      yield* Effect.yieldNow;
-      yield* typeText(1);
-      const refused = yield* Queue.take(lines);
-      expect(refused).toContain('\\"id\\":1');
-      expect(refused).toContain("being annotated");
-      expect(typed()).toBe(0);
+        const pick = yield* manager.pickElement("tab_1").pipe(Effect.forkChild);
+        yield* Effect.yieldNow;
+        yield* typeText(1);
+        const refused = yield* Queue.take(lines);
+        expect(refused).toContain('\\"id\\":1');
+        expect(refused).toContain("being annotated");
+        expect(typed()).toBe(0);
 
-      yield* manager.cancelPickElement("tab_1");
-      expect(yield* Fiber.join(pick)).toBeNull();
-      yield* typeText(2);
-      expect(yield* Queue.take(lines)).toContain('\\"id\\":2');
-      expect(typed()).toBe(1);
-    }).pipe(Effect.provide(managerLayer())),
+        const annotation: PreviewAnnotationPayload = {
+          id: "note",
+          pageUrl: "https://example.com",
+          pageTitle: "Example",
+          comment: "",
+          regions: [{ id: "pin", rect: { x: 1, y: 2, width: 1, height: 1 } }],
+          elements: [],
+          strokes: [],
+          styleChanges: [],
+          screenshot: null,
+          createdAt: "2026-12-03T00:00:00.000Z",
+        };
+        ipc.emit(ELEMENT_PICKED_CHANNEL, {}, annotation);
+        expect((yield* Fiber.join(pick))?.annotation.screenshot?.width).toBe(100);
+        events.emit("did-start-navigation", { isMainFrame: true, isSameDocument: true });
+        yield* typeText(2);
+        expect(yield* Queue.take(lines)).toContain("being annotated");
+        expect(typed()).toBe(0);
+
+        if (end === "cancel") yield* manager.cancelPickElement("tab_1");
+        else if (end === "navigation")
+          events.emit("did-start-navigation", { isMainFrame: true, isSameDocument: false });
+        else events.emit("destroyed");
+        yield* Effect.yieldNow;
+        expect(ipc.listenerCount(ELEMENT_PICKED_CHANNEL)).toBe(0);
+        expect(events.listenerCount("destroyed")).toBe(0);
+        yield* typeText(3);
+        expect(yield* Queue.take(lines)).toContain('\\"id\\":3');
+        expect(typed()).toBe(1);
+      }).pipe(Effect.provide(managerLayer())),
   );
 
   effectIt.effect(

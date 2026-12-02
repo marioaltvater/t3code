@@ -2356,7 +2356,10 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
         const finishPick = Effect.fn("PreviewManager.finishPickElement")(function* (
           payload: PreviewAnnotationCaptureResult | null,
         ) {
-          yield* cleanup();
+          if (payload) {
+            // The renderer now owns the note. Keep its input reservation until review ends.
+            wc.ipc.removeListener(ELEMENT_PICKED_CHANNEL, onMessage);
+          } else yield* cleanup();
           resume(Effect.succeed(payload));
         });
         const settlePick = Effect.fn("PreviewManager.settlePickElement")(function* (
@@ -2369,8 +2372,9 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
           runFork(settlePick(payload));
         };
         const cancelPickSession = Effect.fn("PreviewManager.cancelPickSession")(function* () {
-          if (!claimSettle()) return;
+          const stillPicking = claimSettle();
           yield* cleanup();
+          if (!stillPicking) return;
           const tabs = yield* SynchronizedRef.get(tabsRef);
           const activeTab = tabs.get(tabId);
           if (activeTab?.webContentsId != null) {
@@ -2439,11 +2443,11 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
             ),
           );
         };
-        const onDestroyed = () => settle(null);
+        const onDestroyed = () => runFork(session.cancel);
         const onNavigated = (
           event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>,
         ) => {
-          if (event.isMainFrame) runFork(session.cancel);
+          if (event.isMainFrame && (!settled || !event.isSameDocument)) runFork(session.cancel);
         };
         const registerPickElement = Effect.fn("PreviewManager.registerPickElement")(function* () {
           // Atomically swap/cancel overlapping picks so another pick cannot claim a transient empty slot.

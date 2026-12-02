@@ -14,6 +14,7 @@ import {
   type ComposerContextClipboardFragment,
   type ComposerContextRecord,
   type EnvironmentId,
+  type PreviewAnnotationPayload,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
 } from "@t3tools/contracts";
 import {
@@ -42,7 +43,10 @@ import {
 import { assetEnvironment } from "~/state/assets";
 import { copiedComposerAttachmentFile } from "~/lib/copiedComposerAttachments";
 import { countQuestionAttachments, questionAttachmentDraftId } from "../../questionAttachments";
-import { collectInlineContextIds } from "../../lib/composerContextReferences";
+import {
+  collectInlineContextIds,
+  producerIdFromComposerContextId,
+} from "../../lib/composerContextReferences";
 import { elementContextToPreviewAnnotation } from "../../lib/elementContext";
 import { orchestrationEnvironment } from "~/state/orchestration";
 import { pendingDraftWork } from "./pendingDraftWork";
@@ -168,6 +172,8 @@ export function useComposerContextImport(input: {
     sourceEnvironmentId: EnvironmentId,
     importTargetKey: string,
   ) => {
+    const ownsImage = (annotation: PreviewAnnotationPayload) =>
+      annotation.id === localId || annotation.referenceImageIds?.includes(localId) === true;
     const fail = (reason: string) => {
       toastManager.add({
         type: "error",
@@ -206,16 +212,16 @@ export function useComposerContextImport(input: {
       }
       file = new File([blob], record.name, { type: record.mimeType || blob.type });
       if (record.kind === "image") await readComposerImageBytes(file);
-      // Question attachments have no inline reference; annotations can own their screenshots.
+      // Question attachments have no inline reference; a note owns its crop and reference images.
       const references = new Set(collectInlineContextIds(promptRef.current));
       if (
         !questionAttachmentTarget &&
         !references.has(toKindScopedComposerContextId(record.kind, localId)) &&
         !(
           record.kind === "image" &&
-          references.has(previewAnnotationContextId(localId)) &&
           getComposerDraft(composerDraftTarget)?.previewAnnotations.some(
-            (annotation) => annotation.id === localId,
+            (annotation) =>
+              ownsImage(annotation) && references.has(previewAnnotationContextId(annotation.id)),
           )
         )
       )
@@ -260,9 +266,7 @@ export function useComposerContextImport(input: {
         ],
         {
           allowDuplicates:
-            getComposerDraft(composerDraftTarget)?.previewAnnotations.some(
-              (annotation) => annotation.id === localId,
-            ) ?? false,
+            getComposerDraft(composerDraftTarget)?.previewAnnotations.some(ownsImage) ?? false,
         },
       );
       if (!accepted.includes(localId))
@@ -304,7 +308,8 @@ export function useComposerContextImport(input: {
     const rewritten = new Map<string, string>();
     const dependentAttachmentLocalIds = new Map<string, string>();
     const skippedDependentAttachmentIds = new Set<string>();
-    // Resolve annotations before their dependent screenshot records even if a foreign
+    const imageIds = new Set(composerImages.map((image) => image.id));
+    // Resolve annotations before their dependent images even if a foreign
     // clipboard producer emitted the records in a different order.
     const orderedRecords = records.toSorted((left, right) =>
       left.kind === "preview-annotation" && right.kind !== "preview-annotation"
@@ -342,13 +347,7 @@ export function useComposerContextImport(input: {
           : existing?.kind === "review-comment"
             ? reviewCommentContextRecord(existing.record)
             : existing?.kind === "preview-annotation"
-              ? previewAnnotationContextRecord(existing.record, {
-                  screenshotContextId: composerImages.some(
-                    (image) => image.id === existing.record.id,
-                  )
-                    ? existing.record.id
-                    : undefined,
-                })
+              ? previewAnnotationContextRecord(existing.record, imageIds)
               : existing?.kind === "thread" || existing?.kind === "environment"
                 ? existing.record
                 : existing
@@ -359,8 +358,11 @@ export function useComposerContextImport(input: {
         isSameComposerContextPayload(existingRecord, record) &&
         record.kind !== "thread"
       ) {
-        if (record.kind === "preview-annotation" && record.screenshotContextId) {
-          skippedDependentAttachmentIds.add(record.screenshotContextId);
+        if (record.kind === "preview-annotation") {
+          if (record.screenshotContextId)
+            skippedDependentAttachmentIds.add(record.screenshotContextId);
+          for (const id of record.referenceImageContextIds ?? [])
+            skippedDependentAttachmentIds.add(id);
         }
         continue;
       }
@@ -395,6 +397,20 @@ export function useComposerContextImport(input: {
           const annotation = conflicts ? { ...imported, id: randomUUID() } : imported;
           if (record.kind === "preview-annotation" && record.screenshotContextId) {
             dependentAttachmentLocalIds.set(record.screenshotContextId, annotation.id);
+          }
+          if (
+            record.kind === "preview-annotation" &&
+            record.referenceImageContextIds?.length &&
+            sourceEnvironmentId !== null
+          ) {
+            annotation.referenceImageIds = record.referenceImageContextIds.map((id) => {
+              const originalId = producerIdFromComposerContextId("image", id);
+              const localId =
+                dependentAttachmentLocalIds.get(id) ??
+                (imageIds.has(originalId) ? randomUUID() : originalId);
+              dependentAttachmentLocalIds.set(id, localId);
+              return localId;
+            });
           }
           addComposerDraftPreviewAnnotation(composerDraftTarget, annotation, {
             appendReference: false,

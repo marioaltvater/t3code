@@ -78,6 +78,25 @@ class FakePage {
 }
 
 describe("pickElementAtPoint", () => {
+  it("leaves the point available when the document cannot supply an element", () => {
+    const contains = () => true;
+    const excluded = () => false;
+    expect(pickElementAtPoint({ contains }, 12, 8, excluded)).toBeNull();
+    expect(
+      pickElementAtPoint(
+        {
+          contains,
+          elementsFromPoint() {
+            throw new Error("unavailable");
+          },
+        },
+        12,
+        8,
+        excluded,
+      ),
+    ).toBeNull();
+  });
+
   it("picks the element inside an open shadow root instead of its host", () => {
     const page = new FakePage();
     const host = new FakeElement("shadow-demo", page.document);
