@@ -1,5 +1,6 @@
 import {
   BUILT_IN_BROWSER_PROFILES,
+  COMPOSER_CONTEXT_PREVIEW_COMMENT_MAX_CHARS,
   DEFAULT_BROWSER_PROFILE_ID,
   DEFAULT_PREVIEW_APPEARANCE,
   DEFAULT_PREVIEW_ZOOM_FACTOR,
@@ -411,6 +412,48 @@ describe("PreviewView", () => {
     });
     expect(onSend).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(mocks.pickElement).toHaveBeenCalledTimes(2));
+  });
+
+  it("keeps long notes editable with both actions reachable in a small browser panel", async () => {
+    setup();
+    const picked = annotation("long-note");
+    mocks.pickElement.mockResolvedValueOnce({ annotation: picked });
+    mocks.pickElement.mockReturnValueOnce(new Promise(() => {}));
+    const onSend = vi.fn();
+    await using _screen = await render(
+      <div className="flex h-64 w-64 flex-col">{view(onSend)}</div>,
+    );
+    await page.getByRole("button", { name: "Annotate preview" }).click();
+    const dialog = page.getByRole("dialog", { name: "Browser annotation" });
+    const field = dialog.getByRole("textbox");
+    const save = dialog.getByRole("button", { name: "Save", exact: true });
+    const cancel = dialog.getByRole("button", { name: "Cancel", exact: true });
+    const comment = "x".repeat(COMPOSER_CONTEXT_PREVIEW_COMMENT_MAX_CHARS);
+    await field.fill(comment + "x");
+    await expect.element(save).toBeDisabled();
+    await expect.element(field).toHaveAttribute("aria-invalid", "true");
+    await userEvent.keyboard("{Control>}{Enter}{/Control}");
+    expect(onSend).not.toHaveBeenCalled();
+    expect(mocks.addPreviewAnnotation).not.toHaveBeenCalled();
+    await field.fill(comment);
+    const input = field.element() as HTMLTextAreaElement;
+    expect(input.scrollHeight).toBeGreaterThan(input.clientHeight);
+    expect(input.scrollWidth).toBe(input.clientWidth);
+    for (const action of [cancel.element(), save.element()]) {
+      const rect = action.getBoundingClientRect();
+      expect(
+        action.contains(
+          document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2),
+        ),
+      ).toBe(true);
+    }
+    await save.click();
+    expect(mocks.addPreviewAnnotation).toHaveBeenCalledExactlyOnceWith(TEST_THREAD_REF, {
+      ...picked,
+      screenshot: null,
+      comment,
+    });
+    expect(onSend).not.toHaveBeenCalled();
   });
 
   it("adds the reviewed file bytes without a removed screenshot on immediate send", async () => {

@@ -314,6 +314,8 @@ export function AssistantCitationChip({
               side={activeSourceAnchor ? "bottom" : "top"}
               align="end"
               anchor={popupAnchor}
+              collisionBoundary={activeSourceAnchor?.viewport}
+              collisionAvoidance={{ side: "flip", align: "shift" }}
               initialFocus={() => {
                 const input = commentInputRef.current;
                 if (input) {
@@ -340,7 +342,7 @@ export function AssistantCitationChip({
               }
               ref={commentPopupRef}
               aria-label={gt("Edit citation comment")}
-              width="md"
+              width="lg"
               padding="none"
               onPointerDown={(event) => event.stopPropagation()}
             >

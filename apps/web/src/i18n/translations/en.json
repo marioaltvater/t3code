@@ -3331,18 +3331,8 @@
   "0fe5a2bc51368d37": "Comment on selected text",
   "65f7fd6a7f3a586e": "Enter to save the citation comment; Command/Ctrl+Enter to save and send; Shift+Enter for a new line.",
   "e3903eb8bb6b0731": "Add an optional comment...",
-  "8de42885ab740951": "Shorten comment",
   "1d8f22daf84483a8": "Save",
-  "8cd59ff5c8cc17f9": [
-    "Comments can contain up to",
-    " ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " characters."
-  ],
+  "8fbce41e5553f9c6": "Comments can contain up to {count} characters.",
   "c86597c99c507722": "Could not open the cited response",
   "2d52b83b33b6d842": "Click the citation to try again.",
   "a1b2db80983184df": "The quoted text has changed",
@@ -13074,7 +13064,6 @@
   "51dbb09f63c653ea": "Annotation comment",
   "b69f1a2174b562bb": "Enter adds to the draft. Command/Ctrl+Enter sends the draft.",
   "1c8fd3c74c9da998": "Enter adds to the draft.",
-  "b6e8dd13d6d871ed": "Add to draft",
   "8c1b4322379a8b8e": "Screenshot unavailable. You can still add this annotation.",
   "0b2ad453810ae4de": "Attach images",
   "8fc58b658e2bf1d3": "Annotation screenshot",

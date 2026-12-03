@@ -1,10 +1,11 @@
 import {
+  COMPOSER_CONTEXT_PREVIEW_COMMENT_MAX_CHARS,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   type PreviewAnnotationPayload,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
-import { PaperclipIcon, XIcon } from "lucide-react";
+import { PaperclipIcon } from "lucide-react";
 import { useGT } from "gt-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useBrowserSurfaceStore } from "~/browser/browserSurfaceStore";
@@ -25,6 +26,7 @@ import {
 } from "../chat/composerAttachmentFiles";
 import { countPreparingComposerImages } from "../chat/preparingComposerImages";
 import { InlineCommentComposer } from "../chat/InlineCommentComposer";
+import { CentralTrashCanIcon } from "../Icons";
 import { Button } from "../ui/button";
 
 export type AnnotationReview = {
@@ -156,34 +158,32 @@ export function PreviewAnnotationComposer({
       setPreparing(pending.current);
     }
   };
-  const submit = (send: boolean) => {
+  const submit = (text: string, send: boolean) => {
     if (pending.current) return;
-    speech.submitAfterDictation((text) => {
-      const draft = useComposerDraftStore.getState().getComposerDraft(threadRef);
-      const count =
-        (draft?.images.length ?? 0) +
-        (draft?.files.length ?? 0) +
-        countPreparingComposerImages(composerTargetKey(threadRef));
-      if (count + images.length > PROVIDER_SEND_TURN_MAX_ATTACHMENTS) {
-        setError(capacityError);
-        return;
-      }
-      const referenceImageIds = images
-        .filter((image) => image.id !== annotation.id)
-        .map((image) => image.id);
-      onSubmit(
-        {
-          ...annotation,
-          comment: text.trim(),
-          ...(referenceImageIds.length ? { referenceImageIds } : {}),
-          screenshot: images.some((image) => image.id === annotation.id)
-            ? annotation.screenshot
-            : null,
-        },
-        images,
-        send,
-      );
-    });
+    const draft = useComposerDraftStore.getState().getComposerDraft(threadRef);
+    const count =
+      (draft?.images.length ?? 0) +
+      (draft?.files.length ?? 0) +
+      countPreparingComposerImages(composerTargetKey(threadRef));
+    if (count + images.length > PROVIDER_SEND_TURN_MAX_ATTACHMENTS) {
+      setError(capacityError);
+      return;
+    }
+    const referenceImageIds = images
+      .filter((image) => image.id !== annotation.id)
+      .map((image) => image.id);
+    onSubmit(
+      {
+        ...annotation,
+        comment: text.trim(),
+        ...(referenceImageIds.length ? { referenceImageIds } : {}),
+        screenshot: images.some((image) => image.id === annotation.id)
+          ? annotation.screenshot
+          : null,
+      },
+      images,
+      send,
+    );
   };
   return (
     <div ref={layer} className="pointer-events-auto absolute inset-0 z-40 overflow-hidden">
@@ -201,7 +201,7 @@ export function PreviewAnnotationComposer({
         ref={card}
         role="dialog"
         aria-label={gt("Browser annotation")}
-        className="absolute max-h-[calc(100%-8px)] w-[min(20rem,calc(100%-8px))] overflow-y-auto rounded-2xl border border-border bg-popover text-popover-foreground shadow-lg data-[dragging=true]:ring-2 data-[dragging=true]:ring-ring"
+        className="absolute flex max-h-[calc(100%-8px)] w-[min(24rem,calc(100%-8px))] flex-col overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-lg data-[dragging=true]:ring-2 data-[dragging=true]:ring-ring"
         data-dragging={dragging}
         onPaste={(e) => {
           const files = Array.from(e.clipboardData.files);
@@ -240,9 +240,9 @@ export function PreviewAnnotationComposer({
               : gt("Enter adds to the draft."),
             onChange: (e) => setComment(e.currentTarget.value),
           }}
-          submitLabel={gt("Add to draft")}
-          onSubmit={() => submit(false)}
-          onSend={canSend ? () => submit(true) : undefined}
+          maximumCommentLength={COMPOSER_CONTEXT_PREVIEW_COMMENT_MAX_CHARS}
+          onSubmit={(text) => submit(text, false)}
+          onSend={canSend ? (text) => submit(text, true) : undefined}
           onCancel={onCancel}
           disabled={preparing > 0}
           error={
@@ -284,7 +284,7 @@ export function PreviewAnnotationComposer({
             </p>
           )}
           {images.length > 0 && (
-            <div className="mb-1 flex gap-1.5 overflow-x-auto p-1">
+            <div className="mb-1 flex gap-3 overflow-x-auto overscroll-x-contain px-1.5 py-2 [&::-webkit-scrollbar]:h-(--app-scrollbar-width)">
               {images.map((image) => {
                 const label = image.id === crop?.id ? gt("Annotation screenshot") : image.name;
                 return (
@@ -292,12 +292,12 @@ export function PreviewAnnotationComposer({
                     <img
                       src={image.previewUrl}
                       alt={label}
-                      className="h-10 max-w-24 min-w-10 rounded-md border border-border bg-muted object-contain"
+                      className="h-12 max-w-28 min-w-12 rounded-md border border-border bg-muted object-contain"
                     />
                     <Button
-                      variant="media-close"
-                      size="icon-tiny"
-                      className="absolute -top-1 -right-1"
+                      variant="attachment-remove"
+                      size="icon-micro"
+                      className="absolute -end-1 -top-1"
                       aria-label={gt("Remove {name}", { name: label })}
                       onPointerDown={(event) => event.preventDefault()}
                       onClick={() => {
@@ -305,7 +305,7 @@ export function PreviewAnnotationComposer({
                         textarea.current?.focus({ preventScroll: true });
                       }}
                     >
-                      <XIcon />
+                      <CentralTrashCanIcon aria-hidden="true" className="size-3.5" />
                     </Button>
                   </div>
                 );

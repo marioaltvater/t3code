@@ -3331,18 +3331,8 @@
   "0fe5a2bc51368d37": "Comentar el texto seleccionado",
   "65f7fd6a7f3a586e": "Enter para guardar el comentario de la cita; Command/Ctrl+Enter para guardar y enviar; Shift+Enter para una línea nueva.",
   "e3903eb8bb6b0731": "Añade un comentario opcional...",
-  "8de42885ab740951": "Acortar comentario",
   "1d8f22daf84483a8": "Guardar",
-  "8cd59ff5c8cc17f9": [
-    "Los comentarios pueden tener hasta",
-    " ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " caracteres."
-  ],
+  "8fbce41e5553f9c6": "Los comentarios pueden tener hasta {count} caracteres.",
   "c86597c99c507722": "No se pudo abrir la respuesta citada",
   "2d52b83b33b6d842": "Haz clic en la cita para volver a intentarlo.",
   "a1b2db80983184df": "El texto citado ha cambiado",
@@ -13060,7 +13050,6 @@
   "51dbb09f63c653ea": "Comentario de la anotación",
   "b69f1a2174b562bb": "Intro añade la anotación al borrador. Comando/Ctrl+Intro envía el borrador.",
   "1c8fd3c74c9da998": "Intro añade la anotación al borrador.",
-  "b6e8dd13d6d871ed": "Añadir al borrador",
   "8c1b4322379a8b8e": "Captura no disponible. Puedes añadir la anotación igualmente.",
   "0b2ad453810ae4de": "Adjuntar imágenes",
   "8fc58b658e2bf1d3": "Captura de la anotación",

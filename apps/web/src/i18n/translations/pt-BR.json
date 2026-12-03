@@ -3331,18 +3331,8 @@
   "0fe5a2bc51368d37": "Comentar o texto selecionado",
   "65f7fd6a7f3a586e": "Enter para salvar o comentário da citação; Command/Ctrl+Enter para salvar e enviar; Shift+Enter para nova linha.",
   "e3903eb8bb6b0731": "Adicione um comentário opcional...",
-  "8de42885ab740951": "Encurtar comentário",
   "1d8f22daf84483a8": "Salvar",
-  "8cd59ff5c8cc17f9": [
-    "Comentários podem ter até",
-    " ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " caracteres."
-  ],
+  "8fbce41e5553f9c6": "Comentários podem ter até {count} caracteres.",
   "c86597c99c507722": "Não foi possível abrir a resposta citada",
   "2d52b83b33b6d842": "Clique na citação para tentar novamente.",
   "a1b2db80983184df": "O texto citado mudou",
@@ -13065,7 +13055,6 @@
   "51dbb09f63c653ea": "Comentário da anotação",
   "b69f1a2174b562bb": "Enter adiciona a anotação ao rascunho. Command/Ctrl+Enter envia o rascunho.",
   "1c8fd3c74c9da998": "Enter adiciona a anotação ao rascunho.",
-  "b6e8dd13d6d871ed": "Adicionar ao rascunho",
   "8c1b4322379a8b8e": "Captura de tela indisponível. Você ainda pode adicionar a anotação.",
   "0b2ad453810ae4de": "Anexar imagens",
   "8fc58b658e2bf1d3": "Captura de tela da anotação",

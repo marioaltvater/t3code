@@ -1,5 +1,5 @@
 import { ASSISTANT_CITATION_MAX_COMMENT_LENGTH, type AssistantCitation } from "@t3tools/contracts";
-import { T, useGT, Var } from "gt-react";
+import { useGT } from "gt-react";
 import {
   use,
   useEffect,
@@ -78,20 +78,8 @@ export function AssistantCitationCommentEditor({
       return true;
     },
   }));
-  const commentTooLong = comment.length > ASSISTANT_CITATION_MAX_COMMENT_LENGTH;
-  const submit = () => {
-    speech.submitAfterDictation((text) => {
-      if (text.length <= ASSISTANT_CITATION_MAX_COMMENT_LENGTH) onSubmit(text);
-    });
-  };
-  const submitAndSend = () => {
-    speech.submitAfterDictation((text) => {
-      if (text.length <= ASSISTANT_CITATION_MAX_COMMENT_LENGTH) (onSubmitAndSend ?? onSubmit)(text);
-    });
-  };
-
   return (
-    <div data-citation-comment-editor="true">
+    <div data-citation-comment-editor="true" className="flex max-h-(--available-height) flex-col">
       <InlineCommentComposer
         speech={speech}
         field={{
@@ -101,27 +89,13 @@ export function AssistantCitationCommentEditor({
           "aria-description": gt(
             "Enter to save the citation comment; Command/Ctrl+Enter to save and send; Shift+Enter for a new line.",
           ),
-          "aria-invalid": commentTooLong || undefined,
           placeholder: gt("Add an optional comment..."),
           onChange: (event) => updateComment(event.currentTarget.value),
         }}
-        submitLabel={
-          commentTooLong
-            ? gt("Shorten comment")
-            : gt("Save", { $context: "verb, saves the comment" })
-        }
-        disabled={commentTooLong && !speech.blocksSubmission}
-        onSubmit={submit}
-        onSend={submitAndSend}
+        maximumCommentLength={ASSISTANT_CITATION_MAX_COMMENT_LENGTH}
+        onSubmit={onSubmit}
+        onSend={onSubmitAndSend ?? onSubmit}
         onCancel={onCancel}
-        error={
-          commentTooLong && (
-            <T>
-              Comments can contain up to{" "}
-              <Var>{ASSISTANT_CITATION_MAX_COMMENT_LENGTH.toLocaleString()}</Var> characters.
-            </T>
-          )
-        }
       >
         <blockquote className="mb-1 flex min-w-0 items-center gap-1.5 rounded-md bg-muted/60 px-2 py-1.5 text-xs text-muted-foreground">
           <QuoteIcon aria-hidden="true" className="size-3 shrink-0" />

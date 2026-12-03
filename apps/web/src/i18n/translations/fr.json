@@ -3331,18 +3331,8 @@
   "0fe5a2bc51368d37": "Commenter le texte sélectionné",
   "65f7fd6a7f3a586e": "Enter pour enregistrer le commentaire de la citation ; Command/Ctrl+Enter pour enregistrer et envoyer ; Shift+Enter pour une nouvelle ligne.",
   "e3903eb8bb6b0731": "Ajoutez un commentaire facultatif...",
-  "8de42885ab740951": "Raccourcir le commentaire",
   "1d8f22daf84483a8": "Enregistrer",
-  "8cd59ff5c8cc17f9": [
-    "Les commentaires peuvent contenir jusqu’à",
-    " ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " caractères."
-  ],
+  "8fbce41e5553f9c6": "Les commentaires peuvent contenir jusqu’à {count} caractères.",
   "c86597c99c507722": "Impossible d’ouvrir la réponse citée",
   "2d52b83b33b6d842": "Cliquez sur la citation pour réessayer.",
   "a1b2db80983184df": "Le texte cité a changé",
@@ -13065,7 +13055,6 @@
   "51dbb09f63c653ea": "Commentaire de l’annotation",
   "b69f1a2174b562bb": "Entrée ajoute l’annotation au brouillon. Commande/Ctrl+Entrée envoie le brouillon.",
   "1c8fd3c74c9da998": "Entrée ajoute l’annotation au brouillon.",
-  "b6e8dd13d6d871ed": "Ajouter au brouillon",
   "8c1b4322379a8b8e": "Capture indisponible. Vous pouvez quand même ajouter cette annotation.",
   "0b2ad453810ae4de": "Joindre des images",
   "8fc58b658e2bf1d3": "Capture de l’annotation",

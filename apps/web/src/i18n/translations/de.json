@@ -3332,18 +3332,8 @@
   "0fe5a2bc51368d37": "Ausgewählten Text kommentieren",
   "65f7fd6a7f3a586e": "Enter speichert den Zitatkommentar; Command/Ctrl+Enter speichert und sendet; Shift+Enter für eine neue Zeile.",
   "e3903eb8bb6b0731": "Optionalen Kommentar hinzufügen...",
-  "8de42885ab740951": "Kommentar kürzen",
   "1d8f22daf84483a8": "Speichern",
-  "8cd59ff5c8cc17f9": [
-    "Kommentare können bis zu",
-    " ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " Zeichen enthalten."
-  ],
+  "8fbce41e5553f9c6": "Kommentare können bis zu {count} Zeichen enthalten.",
   "c86597c99c507722": "Die zitierte Antwort konnte nicht geöffnet werden",
   "2d52b83b33b6d842": "Klicke auf das Zitat, um es erneut zu versuchen.",
   "a1b2db80983184df": "Der zitierte Text hat sich geändert",
@@ -13068,7 +13058,6 @@
   "51dbb09f63c653ea": "Kommentar zur Anmerkung",
   "b69f1a2174b562bb": "Eingabe fügt die Anmerkung zum Entwurf hinzu. Cmd/Strg+Eingabe sendet den Entwurf.",
   "1c8fd3c74c9da998": "Eingabe fügt die Anmerkung zum Entwurf hinzu.",
-  "b6e8dd13d6d871ed": "Zum Entwurf hinzufügen",
   "8c1b4322379a8b8e": "Screenshot nicht verfügbar. Du kannst die Anmerkung trotzdem hinzufügen.",
   "0b2ad453810ae4de": "Bilder anhängen",
   "8fc58b658e2bf1d3": "Screenshot der Anmerkung",

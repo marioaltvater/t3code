@@ -3331,18 +3331,8 @@
   "0fe5a2bc51368d37": "Kommentera markerad text",
   "65f7fd6a7f3a586e": "Enter för att spara citatkommentaren; Command/Ctrl+Enter för att spara och skicka; Shift+Enter för ny rad.",
   "e3903eb8bb6b0731": "Lägg till en valfri kommentar...",
-  "8de42885ab740951": "Korta ned kommentaren",
   "1d8f22daf84483a8": "Spara",
-  "8cd59ff5c8cc17f9": [
-    "Kommentarer får innehålla högst",
-    " ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " tecken."
-  ],
+  "8fbce41e5553f9c6": "Kommentarer får innehålla högst {count} tecken.",
   "c86597c99c507722": "Kunde inte öppna det citerade svaret",
   "2d52b83b33b6d842": "Klicka på citatet för att försöka igen.",
   "a1b2db80983184df": "Den citerade texten har ändrats",
@@ -13072,7 +13062,6 @@
   "51dbb09f63c653ea": "Kommentar till anteckningen",
   "b69f1a2174b562bb": "Retur lägger till anteckningen i utkastet. Kommando/Ctrl+Retur skickar utkastet.",
   "1c8fd3c74c9da998": "Retur lägger till anteckningen i utkastet.",
-  "b6e8dd13d6d871ed": "Lägg till i utkastet",
   "8c1b4322379a8b8e": "Skärmbilden är inte tillgänglig. Du kan ändå lägga till anteckningen.",
   "0b2ad453810ae4de": "Bifoga bilder",
   "8fc58b658e2bf1d3": "Skärmbild för anteckningen",

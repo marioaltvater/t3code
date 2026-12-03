@@ -1,6 +1,6 @@
-import { CornerDownLeftIcon, XIcon } from "lucide-react";
-import { useGT } from "gt-react";
-import type { ComponentProps, ReactNode } from "react";
+import { CornerDownLeftIcon } from "lucide-react";
+import { useGT, useLocale } from "gt-react";
+import { useId, type ComponentProps, type ReactNode } from "react";
 import { textDirection } from "~/textDirection";
 import { Button } from "../ui/button";
 import { TextFieldSpeechControls, type TextFieldSpeech } from "~/speech/useTextFieldSpeech";
@@ -8,7 +8,7 @@ import { TextFieldSpeechControls, type TextFieldSpeech } from "~/speech/useTextF
 export function InlineCommentComposer({
   field,
   speech,
-  submitLabel,
+  maximumCommentLength,
   onSubmit,
   onSend,
   onCancel,
@@ -19,9 +19,9 @@ export function InlineCommentComposer({
 }: {
   field: ComponentProps<"textarea"> & { value: string };
   speech: TextFieldSpeech;
-  submitLabel: string;
-  onSubmit: () => void;
-  onSend?: (() => void) | undefined;
+  maximumCommentLength: number;
+  onSubmit: (text: string) => void;
+  onSend?: ((text: string) => void) | undefined;
   onCancel: () => void;
   disabled?: boolean;
   leading?: ReactNode;
@@ -29,9 +29,19 @@ export function InlineCommentComposer({
   error?: ReactNode;
 }) {
   const gt = useGT();
+  const locale = useLocale();
+  const errorId = useId();
+  const tooLong = field.value.length > maximumCommentLength;
+  const cannotSave = disabled || speech.preparing || (tooLong && !speech.blocksSubmission);
+  const submit = (action?: (text: string) => void) => {
+    if (!action || cannotSave) return;
+    speech.submitAfterDictation((text) => {
+      if (text.length <= maximumCommentLength) action(text);
+    });
+  };
   return (
     <div
-      className="p-2"
+      className="flex min-h-0 min-w-0 flex-col p-2"
       onKeyDown={(event) => {
         event.stopPropagation();
         if (event.nativeEvent.isComposing || event.keyCode === 229) return;
@@ -42,60 +52,68 @@ export function InlineCommentComposer({
         }
       }}
     >
-      {children}
-      <textarea
-        {...field}
-        readOnly={speech.freezesEditor}
-        rows={1}
-        dir={textDirection(field.value)}
-        className="field-sizing-content block max-h-32 min-h-7 w-full resize-none bg-transparent px-1.5 py-1 text-sm leading-5 text-foreground outline-none placeholder:text-muted-foreground"
-        onKeyDown={(event) => {
-          if (
-            event.key !== "Enter" ||
-            event.shiftKey ||
-            event.nativeEvent.isComposing ||
-            event.keyCode === 229
-          )
-            return;
-          event.preventDefault();
-          if (disabled || speech.preparing || event.repeat) return;
-          if (event.ctrlKey || event.metaKey) onSend?.();
-          else onSubmit();
-        }}
-      />
-      {error ? (
-        <p role="status" className="px-1.5 py-1 text-xs text-destructive">
-          {error}
+      <div className="min-h-0 overflow-y-auto overscroll-contain">
+        {children}
+        <textarea
+          {...field}
+          readOnly={speech.freezesEditor}
+          rows={1}
+          dir={textDirection(field.value)}
+          aria-invalid={tooLong || undefined}
+          aria-describedby={tooLong ? errorId : undefined}
+          className={
+            speech.preview && speech.freezesEditor && !field.value
+              ? "sr-only"
+              : "field-sizing-content block max-h-[min(12rem,32dvh)] min-h-7 w-full resize-none overflow-y-auto overscroll-contain bg-transparent px-1.5 py-1 text-sm leading-5 text-foreground outline-none placeholder:text-muted-foreground"
+          }
+          onKeyDown={(event) => {
+            if (
+              event.key !== "Enter" ||
+              event.shiftKey ||
+              event.nativeEvent.isComposing ||
+              event.keyCode === 229
+            )
+              return;
+            event.preventDefault();
+            if (!event.repeat) submit(event.ctrlKey || event.metaKey ? onSend : onSubmit);
+          }}
+        />
+      </div>
+      {tooLong || error ? (
+        <p id={errorId} role="status" className="px-1.5 py-1 text-xs text-destructive">
+          {tooLong
+            ? gt("Comments can contain up to {count} characters.", {
+                count: maximumCommentLength.toLocaleString(locale),
+              })
+            : error}
         </p>
       ) : null}
       <div className="mt-1 flex flex-wrap items-center gap-1">
         {leading}
-        <div className="flex-1" />
         <TextFieldSpeechControls speech={speech} />
-        <Button
-          type="button"
-          variant="ghost-muted"
-          size="icon-sm-pill"
-          tabIndex={-1}
-          aria-label={gt("Cancel")}
-          title={gt("Cancel (Esc)")}
-          onPointerDown={(e) => e.preventDefault()}
-          onClick={onCancel}
-        >
-          <XIcon />
-        </Button>
-        <Button
-          type="button"
-          variant="inverted"
-          size="sm-pill"
-          disabled={disabled || speech.preparing}
-          title={submitLabel}
-          onPointerDown={(e) => e.preventDefault()}
-          onClick={onSubmit}
-        >
-          {submitLabel}
-          <CornerDownLeftIcon aria-hidden="true" />
-        </Button>
+        <div className="ms-auto flex items-center gap-1">
+          <Button
+            type="button"
+            variant="inverted"
+            size="sm-pill"
+            disabled={cannotSave}
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => submit(onSubmit)}
+          >
+            {gt("Save", { $context: "verb, saves the comment" })}
+            <CornerDownLeftIcon aria-hidden="true" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost-muted"
+            size="sm-pill"
+            title={gt("Cancel (Esc)")}
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={onCancel}
+          >
+            {gt("Cancel")}
+          </Button>
+        </div>
       </div>
     </div>
   );

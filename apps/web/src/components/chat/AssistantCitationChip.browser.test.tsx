@@ -263,9 +263,51 @@ describe("citation comment caret", () => {
 
     expect(onSave).toHaveBeenCalledWith("agreed");
   });
+
+  it("can cancel an edit by keyboard and reopen the saved comment", async () => {
+    using _source = setup();
+    const onSave = vi.fn(() => true);
+    await using _screen = await mount(undefined, onSave, { ...citation, comment: "Original" });
+    const field = page.getByRole("textbox", { name: "Comment on selected text" });
+    await field.fill("Discard these changes");
+    await userEvent.keyboard("{Tab}");
+    await expect.element(page.getByRole("button", { name: "Save", exact: true })).toHaveFocus();
+    await userEvent.keyboard("{Tab}");
+    const cancel = page.getByRole("button", { name: "Cancel", exact: true });
+    await expect.element(cancel).toHaveFocus();
+    expect(cancel.element().textContent).toBe("Cancel");
+    await userEvent.keyboard("{Enter}");
+    await expect.element(field).not.toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+    await page.getByRole("button", { name: "Edit citation comment", exact: true }).click();
+    await expect.element(field).toHaveValue("Original");
+  });
 });
 
 describe("citation comment popup position", () => {
+  it("fits a long comment inside the chat column beside an open panel", async () => {
+    using source = setup();
+    const viewport = document.createElement("div");
+    viewport.style.cssText = "position:fixed;inset:20px auto auto 60px;width:290px;height:380px";
+    document.body.append(viewport);
+    using _viewport = { [Symbol.dispose]: () => viewport.remove() };
+    viewport.append(source.sourceAnchor.source);
+    await using _screen = await mount(
+      { ...source.sourceAnchor, viewport },
+      vi.fn(() => true),
+    );
+    await typeComment("A paragraph of spoken feedback. ".repeat(35));
+    const popup = page.getByRole("dialog", { name: "Edit citation comment" });
+    const bounds = viewport.getBoundingClientRect();
+    await vi.waitFor(() => {
+      const rect = popup.element().getBoundingClientRect();
+      expect(rect.width).toBeGreaterThan(200);
+      expect(rect.left).toBeGreaterThanOrEqual(bounds.left);
+      expect(rect.right).toBeLessThanOrEqual(bounds.right);
+      expect(rect.bottom).toBeLessThanOrEqual(bounds.bottom);
+    });
+  });
+
   it("opens at its anchor instead of sliding in from the window corner", async () => {
     using source = setup();
     await using _screen = await mount(
@@ -342,6 +384,31 @@ describe("citation comment dictation", () => {
     await expect.element(page.getByRole("button", { name: "Finish voice input" })).toBeVisible();
     return screen;
   }
+
+  it("keeps the last dictated line in view and saves the whole transcript", async () => {
+    const onSave = vi.fn(() => true);
+    await using _screen = await startDictation(onSave);
+    const transcript = Array.from(
+      { length: 12 },
+      (_, index) =>
+        `In paragraph ${index + 1}, leave enough room around the heading to read it alongside the image.`,
+    ).join("\n\n");
+    mocks.transcript = Promise.resolve(transcript);
+    await page.getByRole("button", { name: "Finish voice input" }).click();
+    const field = page.getByRole("textbox", { name: "Comment on selected text" });
+    await expect.element(field).toHaveValue(transcript);
+    await expect.element(field).toHaveFocus();
+    const input = textarea()!;
+    await vi.waitFor(() => {
+      expect(input.selectionEnd).toBe(transcript.length);
+      expect(input.scrollTop).toBeGreaterThan(0);
+      expect(input.scrollTop + input.clientHeight).toBeCloseTo(input.scrollHeight, 0);
+    });
+    input.scrollTop = 0;
+    expect(input.scrollWidth).toBe(input.clientWidth);
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    expect(onSave).toHaveBeenCalledExactlyOnceWith(transcript);
+  });
 
   it("keeps the dictation when the box is clicked away while recording", async () => {
     const onSave = vi.fn(() => true);

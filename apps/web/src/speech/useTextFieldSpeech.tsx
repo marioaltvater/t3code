@@ -48,6 +48,7 @@ export function useTextFieldSpeech(input: {
         if (!field) return;
         field.focus({ preventScroll: true });
         field.setSelectionRange(selection.start, selection.end);
+        if (selection.end === field.value.length) field.scrollTop = field.scrollHeight;
       });
     },
   });
@@ -76,10 +77,12 @@ export function TextFieldSpeechControls({
       {speech.preview ? (
         <p
           role="status"
-          className="order-first max-h-24 w-full overflow-y-auto rounded-lg border border-border/60 bg-muted/30 px-2.5 py-1.5 text-sm break-words whitespace-pre-wrap"
+          className="order-first flex max-h-[min(6rem,16dvh)] w-full flex-col-reverse overflow-y-auto overscroll-contain rounded-lg border border-border/60 bg-muted/30 px-2.5 py-1.5 text-sm break-words whitespace-pre-wrap"
         >
-          {speech.preview.committed}
-          <span className="text-muted-foreground">{speech.preview.tentative}</span>
+          <span className="shrink-0">
+            {speech.preview.committed}
+            <span className="text-muted-foreground">{speech.preview.tentative}</span>
+          </span>
         </p>
       ) : null}
       <ComposerSpeechRecordingPill
