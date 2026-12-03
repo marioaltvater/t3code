@@ -13077,5 +13077,8 @@
   "b370aeb5ea88967c": "Kunde inte öppna webbläsarfliken.",
   "ce15072092be8f59": "Kunde inte börja kommentera.",
   "d00fd4c53d59cb8f": "Klicka för att markera en punkt eller dra för att markera ett område. ↑ ↓ väljer ett element. Håll ned mellanslag för att använda sidan.",
-  "2bad4d1a383dfa1d": "Förhandsvisning: kommentera sidan"
+  "2bad4d1a383dfa1d": "Förhandsvisning: kommentera sidan",
+  "f44c190407305045": "Could not read local Codex CLI usage.",
+  "9f09f009a9a12ca3": "Stale reading. Refresh to check current usage.",
+  "e185ebc571e13e3e": "Local Codex CLI account"
 }

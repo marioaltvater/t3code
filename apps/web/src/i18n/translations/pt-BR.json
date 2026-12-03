@@ -13070,5 +13070,8 @@
   "b370aeb5ea88967c": "Não foi possível abrir a aba do navegador.",
   "ce15072092be8f59": "Não foi possível iniciar a anotação.",
   "d00fd4c53d59cb8f": "Clique para marcar um ponto ou arraste para selecionar uma área. ↑ ↓ selecionam um elemento. Mantenha Espaço pressionado para usar a página.",
-  "2bad4d1a383dfa1d": "Pré-visualização: anotar página"
+  "2bad4d1a383dfa1d": "Pré-visualização: anotar página",
+  "f44c190407305045": "Could not read local Codex CLI usage.",
+  "9f09f009a9a12ca3": "Stale reading. Refresh to check current usage.",
+  "e185ebc571e13e3e": "Local Codex CLI account"
 }

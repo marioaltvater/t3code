@@ -13,6 +13,7 @@ import {
 } from "@t3tools/contracts";
 import { resolveServerBackgroundActivitySettings } from "@t3tools/shared/backgroundActivitySettings";
 import { hubRoutes } from "@t3tools/shared/usageLimits";
+import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -24,6 +25,8 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as HttpClientError from "effect/http/HttpClientError";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
@@ -34,6 +37,7 @@ import { resolveSettingsSecrets } from "../secrets/settingsSecretValue.ts";
 import * as Settings from "../serverSettings.ts";
 import { windowLimitsModel } from "../provider/claudeUsageLimits.ts";
 import { makeCliproxyApi } from "./cliproxyApi.ts";
+import { readCodexCliUsage } from "./codexCliUsage.ts";
 
 const decodeHttpQuotaJson = Schema.decodeUnknownEffect(Schema.fromJsonString(HttpQuotaResponse));
 const decodeHttpQuotaResponse = Effect.fn("UsageLimitSources.decodeHttpQuotaResponse")(function* (
@@ -68,6 +72,7 @@ export class UsageLimitSources extends Context.Service<
     readonly current: Effect.Effect<ReadonlyArray<UsageLimitSourceSnapshot>>;
     readonly streamChanges: Stream.Stream<ReadonlyArray<UsageLimitSourceSnapshot>>;
     readonly refresh: Effect.Effect<void>;
+    readonly refreshConfigured: Effect.Effect<void>;
     readonly consumeResetCredit: (
       input: UsageLimitSourceConsumeResetCreditInput,
     ) => Effect.Effect<ProviderConsumeResetCreditResult, UsageLimitSourceError>;
@@ -129,6 +134,11 @@ function missingManagementKey(config: UsageLimitSourceConfig): string {
 
 /** @public */
 export const make = Effect.gen(function* () {
+  const localCodexUsage = yield* Config.Boolean("T3CODE_LOCAL_CODEX_USAGE").pipe(
+    Config.withDefault(false),
+    Effect.orElseSucceed(() => false),
+  );
+  const spawner = yield* Effect.serviceOption(ChildProcessSpawner.ChildProcessSpawner);
   const api = yield* makeCliproxyApi;
   const http = yield* HttpClient.HttpClient;
   const settingsService = yield* Settings.ServerSettingsService;
@@ -216,7 +226,7 @@ export const make = Effect.gen(function* () {
 
   // Serialize refreshes so slow old-settings reads cannot resurrect removed sources after newer refreshes.
   const refreshLock = yield* Semaphore.make(1);
-  const refresh = Effect.gen(function* () {
+  const refreshConfigured = Effect.gen(function* () {
     const settings = yield* settingsService.getSettings.pipe(
       Effect.orElseSucceed((): ServerSettings | null => null),
     );
@@ -230,6 +240,28 @@ export const make = Effect.gen(function* () {
     );
     yield* publish(keepLastGoodReadings(yield* Ref.get(stateRef), snapshots));
   }).pipe(refreshLock.withPermits(1), Effect.ignoreCause({ log: true }));
+
+  // A slow local reading must never hold the lock used by hub reset and recovery.
+  const localSnapshot = yield* SubscriptionRef.make<UsageLimitSourceSnapshot | undefined>(
+    undefined,
+  );
+  const localRefreshLock = yield* Semaphore.make(1);
+  const refreshLocal =
+    localCodexUsage && spawner._tag === "Some"
+      ? readCodexCliUsage().pipe(
+          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner.value),
+          Effect.flatMap((snapshot) => SubscriptionRef.set(localSnapshot, snapshot)),
+          localRefreshLock.withPermits(1),
+        )
+      : Effect.void;
+  const refresh = Effect.all([refreshConfigured, refreshLocal], {
+    concurrency: 2,
+    discard: true,
+  });
+  const withLocal = (
+    sources: ReadonlyArray<UsageLimitSourceSnapshot>,
+    local: UsageLimitSourceSnapshot | undefined,
+  ) => (local ? [...sources, local] : sources);
 
   // Shares the refresh lock so a stale in-flight read cannot overwrite a redemption.
   const consumeResetCredit = Effect.fn("UsageLimitSources.consumeResetCredit")(function* (
@@ -263,7 +295,7 @@ export const make = Effect.gen(function* () {
   yield* settingsService.streamChanges.pipe(
     Stream.map((settings) => settings.usageLimitSources),
     Stream.changes,
-    Stream.runForEach(() => refresh),
+    Stream.runForEach(() => refreshConfigured),
     Effect.forkScoped,
   );
 
@@ -290,11 +322,12 @@ export const make = Effect.gen(function* () {
   yield* refresh.pipe(Effect.forkScoped);
 
   return {
-    current: Ref.get(stateRef),
+    current: Effect.zipWith(Ref.get(stateRef), SubscriptionRef.get(localSnapshot), withLocal),
     consumeResetCredit,
     refresh,
+    refreshConfigured,
     get streamChanges() {
-      return Stream.unwrap(
+      const configured = Stream.unwrap(
         Effect.gen(function* () {
           const subscription = yield* PubSub.subscribe(changes);
           const snapshot = yield* Ref.get(stateRef);
@@ -303,6 +336,7 @@ export const make = Effect.gen(function* () {
           );
         }),
       );
+      return Stream.zipLatestWith(configured, SubscriptionRef.changes(localSnapshot), withLocal);
     },
   } satisfies UsageLimitSources["Service"];
 });
@@ -358,7 +392,7 @@ export const layerResetFallback = Layer.effect(
         );
         if ((yield* atEndpoint).length === 0) return null;
         // The pool usually ran out after the last poll, so the cached accounts still show room.
-        yield* sources.refresh.pipe(Effect.timeout("5 seconds"), Effect.ignore);
+        yield* sources.refreshConfigured.pipe(Effect.timeout("5 seconds"), Effect.ignore);
         return hubPoolResetAt(
           yield* atEndpoint,
           driver,

@@ -41,6 +41,17 @@ Usage aggregates history across Codex, Claude Code, Grok Build, OpenCode, Antigr
   - Pure API-key accounts generally do not report subscription limits.
 - **Mobile widget**: Add the **Subscription usage** widget on iOS or Android to monitor Codex and Claude quotas from your home screen.
 
+### Local Codex CLI account
+
+On your personal T3 server, launch with `T3CODE_LOCAL_CODEX_USAGE=true` to show
+**Local Codex CLI account** under **Usage → Limits**. The card reads the ChatGPT
+login used by `codex` on that server, including its `CODEX_HOME` if set. It
+shows the windows Codex reports, the banked reset count when available, and
+when the reading was checked. Use **Refresh limits** to check again.
+
+The card is read-only and stays separate from shared relay quotas. Enable it
+on a personal server whose connected clients may see the account's usage.
+
 ## Connect a CLIProxyAPI hub
 
 Open **Settings → Providers → Usage providers → Add hub**, choose the environment, and enter the hub URL and management key. Pools Codex, Claude, and Grok accounts under **Usage → Limits** (including Codex **Use reset**). Configure the provider's endpoint to the same URL if you want threads to display that hub's limits.

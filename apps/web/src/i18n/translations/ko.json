@@ -13003,5 +13003,8 @@
   "b370aeb5ea88967c": "브라우저 탭을 열 수 없습니다.",
   "ce15072092be8f59": "주석을 시작할 수 없습니다.",
   "d00fd4c53d59cb8f": "클릭하여 위치를 표시하거나 드래그하여 영역을 선택하세요. ↑ ↓로 요소를 선택하고 스페이스바를 누른 채 페이지를 조작하세요.",
-  "2bad4d1a383dfa1d": "미리보기: 페이지에 주석 달기"
+  "2bad4d1a383dfa1d": "미리보기: 페이지에 주석 달기",
+  "f44c190407305045": "Could not read local Codex CLI usage.",
+  "9f09f009a9a12ca3": "Stale reading. Refresh to check current usage.",
+  "e185ebc571e13e3e": "Local Codex CLI account"
 }

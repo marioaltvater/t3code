@@ -1,4 +1,5 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
   ProviderDriverKind,
@@ -10,19 +11,113 @@ import {
 } from "@t3tools/contracts";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as DateTime from "effect/DateTime";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { HttpClient, HttpClientResponse } from "effect/http";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as NodeURL from "node:url";
 
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as UsageLimitSources from "./UsageLimitSources.ts";
 
 const encodeConfigEvent = Schema.encodeSync(ServerConfigStreamEvent);
+
+it.live("publishes only sanitized CLI readings and clears them on a failed refresh", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const directory = yield* fs.makeTempDirectoryScoped();
+    const now = DateTime.toEpochMillis(yield* DateTime.now);
+    const state = `${directory}/usage-state.json`;
+    const fixture = NodeURL.fileURLToPath(new URL("./codexCliUsageFixture.mjs", import.meta.url));
+    const realSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const spawner = ChildProcessSpawner.make((command) => {
+      expect(command).toMatchObject({ _tag: "StandardCommand", command: "codex" });
+      return realSpawner.spawn(
+        ChildProcess.make(process.execPath, [fixture], {
+          env: { CODEX_HOME: directory },
+          extendEnv: true,
+        }),
+      );
+    });
+    yield* fs.writeFileString(state, JSON.stringify({ mode: "fresh", now }));
+    yield* Effect.gen(function* () {
+      const sources = yield* UsageLimitSources.make;
+      yield* sources.refresh;
+      const snapshots = yield* sources.current;
+      expect(snapshots).toMatchObject([
+        {
+          kind: "codexCli",
+          label: "Local Codex CLI account",
+          accounts: [],
+          codexCli: {
+            bankedCredits: 2,
+            windows: [
+              { kind: "session", usedPercent: 20 },
+              { kind: "weekly", usedPercent: 0 },
+            ],
+          },
+        },
+      ]);
+      const encoded = encodeConfigEvent({
+        version: 1,
+        type: "usageLimitSourcesUpdated",
+        payload: { sources: snapshots },
+      });
+      expect(JSON.stringify(encoded)).not.toContain("private-fixture");
+      const source = snapshots[0]!;
+      expect(
+        UsageLimitSources.hubPoolResetAt(snapshots, ProviderDriverKind.make("codex"), null, now),
+      ).toBeNull();
+      expect(
+        yield* sources
+          .consumeResetCredit({
+            sourceId: source.id,
+            accountId: "local",
+            creditId: "private-fixture-credit",
+          })
+          .pipe(Effect.result),
+      ).toMatchObject({ _tag: "Failure" });
+      yield* fs.writeFileString(state, JSON.stringify({ mode: "failure", now }));
+      yield* sources.refresh;
+      const failed = (yield* sources.current)[0];
+      expect(failed?.codexCli).toEqual({ unavailable: "probeFailed", windows: [] });
+      expect(JSON.stringify(failed)).not.toContain("private fixture");
+      const calls = (yield* fs.readFileString(`${directory}/usage-calls.jsonl`))
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line));
+      expect(new Set(calls)).toEqual(
+        new Set(["initialize", "initialized", "account/rateLimits/read"]),
+      );
+    }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
+  }).pipe(
+    Effect.provide([
+      ConfigProvider.layer(ConfigProvider.fromEnv({ env: { T3CODE_LOCAL_CODEX_USAGE: "true" } })),
+      Layer.succeed(SecretResolver.SecretResolver, {
+        label: (provider) => Effect.succeed(provider),
+        read: (references) => Effect.succeed(references.map(() => undefined)),
+        invalidate: () => Effect.void,
+      }),
+      ServerSettings.layerTest({}),
+      Layer.mock(BackgroundPolicy.BackgroundPolicy)({
+        shouldRunScopeWork: () => Effect.succeed(false),
+      }),
+      Layer.succeed(
+        HttpClient.HttpClient,
+        HttpClient.make(() => Effect.die("Unexpected network request")),
+      ),
+      NodeServices.layer,
+      NodeCrypto.layer,
+    ]),
+  ),
+);
 
 it.effect("keeps malformed source URLs encodable for config subscribers", () =>
   Effect.gen(function* () {
@@ -508,7 +603,7 @@ it.effect("the reset fallback refreshes its hub, and a stalled hub cannot hold t
           Layer.provide(
             Layer.mock(UsageLimitSources.UsageLimitSources)({
               current: Effect.sync(() => current),
-              refresh: Effect.suspend(() => refresh),
+              refreshConfigured: Effect.suspend(() => refresh),
             }),
           ),
         ),
