@@ -1,6 +1,6 @@
 import { CornerDownLeftIcon } from "lucide-react";
 import { useGT, useLocale } from "gt-react";
-import { useId, type ComponentProps, type ReactNode } from "react";
+import { useId, useRef, type ComponentProps, type ReactNode } from "react";
 import { textDirection } from "~/textDirection";
 import { Button } from "../ui/button";
 import { TextFieldSpeechControls, type TextFieldSpeech } from "~/speech/useTextFieldSpeech";
@@ -31,6 +31,7 @@ export function InlineCommentComposer({
   const gt = useGT();
   const locale = useLocale();
   const errorId = useId();
+  const saveButton = useRef<HTMLButtonElement>(null);
   const tooLong = field.value.length > maximumCommentLength;
   const cannotSave = disabled || speech.preparing || (tooLong && !speech.blocksSubmission);
   const submit = (action?: (text: string) => void) => {
@@ -67,13 +68,24 @@ export function InlineCommentComposer({
               : "field-sizing-content block max-h-[min(12rem,32dvh)] min-h-7 w-full resize-none overflow-y-auto overscroll-contain bg-transparent px-1.5 py-1 text-sm leading-5 text-foreground outline-none placeholder:text-muted-foreground"
           }
           onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+            // A plain Cite field has always supported Tab then Enter to save. Shift+Tab from Save reaches Cancel.
             if (
-              event.key !== "Enter" ||
-              event.shiftKey ||
-              event.nativeEvent.isComposing ||
-              event.keyCode === 229
-            )
+              event.key === "Tab" &&
+              !event.shiftKey &&
+              !event.altKey &&
+              !event.ctrlKey &&
+              !event.metaKey &&
+              !leading &&
+              !speech.available &&
+              speech.state.phase === "idle" &&
+              !cannotSave
+            ) {
+              event.preventDefault();
+              saveButton.current?.focus();
               return;
+            }
+            if (event.key !== "Enter" || event.shiftKey) return;
             event.preventDefault();
             if (!event.repeat) submit(event.ctrlKey || event.metaKey ? onSend : onSubmit);
           }}
@@ -94,6 +106,17 @@ export function InlineCommentComposer({
         <div className="ms-auto flex items-center gap-1">
           <Button
             type="button"
+            variant="ghost-muted"
+            size="sm-pill"
+            title={gt("Cancel (Esc)")}
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={onCancel}
+          >
+            {gt("Cancel")}
+          </Button>
+          <Button
+            ref={saveButton}
+            type="button"
             variant="inverted"
             size="sm-pill"
             disabled={cannotSave}
@@ -102,16 +125,6 @@ export function InlineCommentComposer({
           >
             {gt("Save", { $context: "verb, saves the comment" })}
             <CornerDownLeftIcon aria-hidden="true" />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost-muted"
-            size="sm-pill"
-            title={gt("Cancel (Esc)")}
-            onPointerDown={(event) => event.preventDefault()}
-            onClick={onCancel}
-          >
-            {gt("Cancel")}
           </Button>
         </div>
       </div>

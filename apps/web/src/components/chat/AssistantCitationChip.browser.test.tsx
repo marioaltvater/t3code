@@ -272,7 +272,7 @@ describe("citation comment caret", () => {
     await field.fill("Discard these changes");
     await userEvent.keyboard("{Tab}");
     await expect.element(page.getByRole("button", { name: "Save", exact: true })).toHaveFocus();
-    await userEvent.keyboard("{Tab}");
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
     const cancel = page.getByRole("button", { name: "Cancel", exact: true });
     await expect.element(cancel).toHaveFocus();
     expect(cancel.element().textContent).toBe("Cancel");

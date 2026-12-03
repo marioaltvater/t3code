@@ -26,7 +26,7 @@ import {
 } from "../chat/composerAttachmentFiles";
 import { countPreparingComposerImages } from "../chat/preparingComposerImages";
 import { InlineCommentComposer } from "../chat/InlineCommentComposer";
-import { CentralTrashCanIcon } from "../Icons";
+import { AttachmentRemoveButton } from "../media/AttachmentRemoveButton";
 import { Button } from "../ui/button";
 
 export type AnnotationReview = {
@@ -294,19 +294,15 @@ export function PreviewAnnotationComposer({
                       alt={label}
                       className="h-12 max-w-28 min-w-12 rounded-md border border-border bg-muted object-contain"
                     />
-                    <Button
-                      variant="attachment-remove"
+                    <AttachmentRemoveButton
                       size="icon-micro"
                       className="absolute -end-1 -top-1"
-                      aria-label={gt("Remove {name}", { name: label })}
-                      onPointerDown={(event) => event.preventDefault()}
-                      onClick={() => {
+                      name={label}
+                      onRemove={() => {
                         setImages((current) => current.filter((item) => item.id !== image.id));
                         textarea.current?.focus({ preventScroll: true });
                       }}
-                    >
-                      <CentralTrashCanIcon aria-hidden="true" className="size-3.5" />
-                    </Button>
+                    />
                   </div>
                 );
               })}

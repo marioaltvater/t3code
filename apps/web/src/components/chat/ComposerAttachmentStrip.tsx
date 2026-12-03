@@ -33,6 +33,7 @@ import { cn } from "~/lib/utils";
 import { getRestingComposerImagePreviewCounts } from "../composerFooterLayout";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { AttachmentFilePreview } from "../files/AttachmentFilePreview";
+import { AttachmentRemoveButton } from "../media/AttachmentRemoveButton";
 import { AttachmentImage } from "../media/AttachmentImage";
 import { Button } from "../ui/button";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
@@ -331,14 +332,10 @@ export function ComposerAttachmentMediaRow({
                     "opacity-0 transition-opacity pointer-coarse:opacity-100 group-hover/attachment:opacity-100 group-focus-within/attachment:opacity-100",
                 )}
               >
-                <Button
-                  variant="media-close"
-                  size="icon-xs"
-                  onClick={() => onRemoveImage(image.id)}
-                  aria-label={gt("Remove {name}", { name: image.name })}
-                >
-                  <XIcon />
-                </Button>
+                <AttachmentRemoveButton
+                  name={image.name}
+                  onRemove={() => onRemoveImage(image.id)}
+                />
               </span>
             </SnapShotAttachmentFrame>
           );
@@ -420,15 +417,11 @@ export function ComposerAttachmentMediaRow({
                 <RefreshIcon />
               </SharedTooltipTrigger>
             )}
-            <Button
-              variant="media-close"
-              size="icon-xs"
+            <AttachmentRemoveButton
               className="absolute right-1 top-1"
-              onClick={() => onRemoveFile(file.id)}
-              aria-label={gt("Remove {name}", { name: file.name })}
-            >
-              <XIcon />
-            </Button>
+              name={file.name}
+              onRemove={() => onRemoveFile(file.id)}
+            />
           </div>
         );
       })}
@@ -689,7 +682,6 @@ export function ComposerQueuedAttachmentRow({
   }>;
   readonly onRemove: (attachmentId: string) => void;
 }) {
-  const gt = useGT();
   return (
     <div className="mb-3 flex flex-wrap gap-2">
       {attachments.map(({ attachment, url }) => (
@@ -704,15 +696,11 @@ export function ComposerQueuedAttachmentRow({
               {attachment.name}
             </div>
           )}
-          <Button
-            variant="media-close"
-            size="icon-xs"
+          <AttachmentRemoveButton
             className="absolute right-1 top-1"
-            onClick={() => onRemove(attachment.id)}
-            aria-label={gt("Remove {name}", { name: attachment.name })}
-          >
-            <XIcon />
-          </Button>
+            name={attachment.name}
+            onRemove={() => onRemove(attachment.id)}
+          />
         </div>
       ))}
     </div>
