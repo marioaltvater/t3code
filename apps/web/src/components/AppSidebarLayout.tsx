@@ -82,6 +82,8 @@ import { registerCommands, registerMenuAction } from "../shortcuts/dispatcher";
 import { resolveThreadRouteRef } from "../threadRoutes";
 
 const MACOS_TRAFFIC_LIGHTS_LEFT_INSET = "var(--desktop-window-controls-inset, 90px)";
+// The sidebar header row starts after the traffic lights, so they cost search this much width.
+const MACOS_TRAFFIC_LIGHTS_SIDEBAR_EXTRA_WIDTH = 78;
 
 function subscribeToViewportWidth(onChange: () => void): () => void {
   window.addEventListener("resize", onChange);
@@ -522,7 +524,14 @@ export function AppSidebarLayout({
   const [sidebarWidth, setSidebarWidth] = useState(readInitialThreadSidebarWidth);
   // A clamped drag may not change width, so viewport changes need a separate subscription.
   const viewportWidth = useSyncExternalStore(subscribeToViewportWidth, readViewportWidth);
-  const sidebarMinimumWidth = resolveThreadSidebarMinimumWidth(0);
+  const isWindowFullscreen = useSyncExternalStore(
+    subscribeToWindowFullscreen,
+    readWindowFullscreen,
+  );
+  const macosTrafficLightsVisible = isMacosDesktop && !isWindowFullscreen;
+  const sidebarMinimumWidth =
+    resolveThreadSidebarMinimumWidth(0) +
+    (macosTrafficLightsVisible ? MACOS_TRAFFIC_LIGHTS_SIDEBAR_EXTRA_WIDTH : 0);
   const sidebarMaximumWidth = resolveThreadSidebarMaximumWidth(viewportWidth, sidebarMinimumWidth);
   const resetSidebarWidth = () => {
     try {
@@ -532,12 +541,8 @@ export function AppSidebarLayout({
     }
     setSidebarWidth(resolveInitialThreadSidebarWidth(null));
   };
-  const isWindowFullscreen = useSyncExternalStore(
-    subscribeToWindowFullscreen,
-    readWindowFullscreen,
-  );
   const windowControlsInsetStyle = (
-    isMacosDesktop && !isWindowFullscreen
+    macosTrafficLightsVisible
       ? { "--workspace-controls-left": MACOS_TRAFFIC_LIGHTS_LEFT_INSET }
       : {}
   ) as CSSProperties;

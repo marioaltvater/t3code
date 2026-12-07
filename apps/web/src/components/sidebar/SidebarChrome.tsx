@@ -24,28 +24,32 @@ import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "./SidebarUp
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 
-export const SidebarChromeHeader = memo(function SidebarChromeHeader({
+export function SidebarChromeHeader({
   isElectron,
+  children,
 }: {
   isElectron: boolean;
+  children: ReactNode;
 }) {
   const gt = useGT();
   return (
     <div
       className={cn(
-        "relative flex h-[var(--workspace-topbar-height)] shrink-0 flex-row items-center gap-2 pr-3",
+        "relative z-[1] flex h-[var(--workspace-topbar-height)] shrink-0 items-center pr-(--sidebar-content-inset)",
         isElectron && "drag-region",
       )}
     >
-      <div className="relative top-[calc(var(--workspace-controls-top)-env(safe-area-inset-top))] z-10 ml-[calc(var(--workspace-controls-left)+1px-env(safe-area-inset-left))] flex shrink-0 items-center md:hidden">
-        <SidebarTrigger
-          className="relative top-auto translate-y-0"
-          aria-label={gt("Toggle main sidebar")}
-        />
+      {/* Only the mobile sheet pads for safe areas; the desktop sidebar lines up with the viewport-fixed toggle. */}
+      <div className="relative top-(--workspace-controls-top) ml-[calc(var(--workspace-controls-left)+1px)] flex min-w-0 flex-1 items-center gap-1 max-md:top-[calc(var(--workspace-controls-top)-env(safe-area-inset-top))] max-md:ml-[calc(var(--workspace-controls-left)+1px-env(safe-area-inset-left))]">
+        {/* On desktop the app shell's fixed toggle sits over this slot so it survives collapsing the sidebar. */}
+        <div className="flex size-[var(--workspace-titlebar-control-size)] shrink-0 items-center">
+          <SidebarTrigger className="md:hidden" aria-label={gt("Toggle main sidebar")} />
+        </div>
+        {children}
       </div>
     </div>
   );
-});
+}
 
 function SidebarUtilityItem({
   icon,

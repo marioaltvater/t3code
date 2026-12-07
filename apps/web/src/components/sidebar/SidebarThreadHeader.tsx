@@ -6,6 +6,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
   type RefObject,
+  useState,
 } from "react";
 
 import { cn } from "~/lib/utils";
@@ -49,6 +50,7 @@ export function SidebarThreadHeader({
   onClearSearch,
 }: SidebarThreadHeaderProps) {
   const gt = useGT();
+  const [searchFocused, setSearchFocused] = useState(false);
   const resultsVisible = isSearching && searchResultCount > 0;
   // Shrinking results can remove the active option; never leave aria-activedescendant pointing at it.
   const activeResultExists = resultsVisible && activeSearchResultIndex < searchResultCount;
@@ -57,8 +59,15 @@ export function SidebarThreadHeader({
     : gt("New thread");
 
   return (
-    <div className="flex items-center gap-1">
-      <div className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-within:bg-sidebar-row-hover focus-within:text-sidebar-foreground has-focus-visible:ring-1 has-focus-visible:ring-inset has-focus-visible:ring-ring/70">
+    <div className="@container/thread-header flex min-w-0 flex-1 items-center gap-1">
+      {/* A label so a click anywhere on the field, including its icon, focuses the input. */}
+      <label
+        className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-sm font-medium text-sidebar-muted-foreground [-webkit-app-region:no-drag] hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-within:bg-sidebar-row-hover focus-within:text-sidebar-foreground has-focus-visible:ring-1 has-focus-visible:ring-inset has-focus-visible:ring-ring/70"
+        onFocus={() => setSearchFocused(true)}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setSearchFocused(false);
+        }}
+      >
         <SearchIcon className="size-4 shrink-0 text-(--sidebar-icon-color)" />
         <SidebarInput
           ref={searchInputRef}
@@ -84,7 +93,10 @@ export function SidebarThreadHeader({
           <SharedTooltipTrigger
             render={
               <span
-                className="shrink-0 text-xs tabular-nums text-sidebar-muted-foreground"
+                className={cn(
+                  "shrink-0 text-xs tabular-nums text-sidebar-muted-foreground",
+                  !searchFocused && "@max-2xs/thread-header:sr-only",
+                )}
                 role="status"
                 aria-label={
                   activeResultExists
@@ -111,6 +123,8 @@ export function SidebarThreadHeader({
             variant="ghost-muted"
             className="shrink-0"
             aria-label={gt("Clear thread search")}
+            // Moving focus on press would resize the field and pull the button out from under the pointer.
+            onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
               onClearSearch();
               searchInputRef.current?.focus();
@@ -119,8 +133,14 @@ export function SidebarThreadHeader({
             <XIcon className="size-3" />
           </Button>
         ) : null}
-      </div>
-      <div className="flex shrink-0 items-center">
+      </label>
+      {/* A narrow header gives the query the whole row while the field has focus. */}
+      <div
+        className={cn(
+          "flex shrink-0 items-center",
+          searchFocused && "@max-2xs/thread-header:hidden",
+        )}
+      >
         {hasProjects ? projectScope : null}
         <SidebarHeaderIconButton
           label={gt("New thread")}
