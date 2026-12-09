@@ -1,3 +1,4 @@
+import { withoutPreviewAssetToken } from "@t3tools/shared/previewAssetUrl";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m } from "~/i18n/messages";
 import { useAtomValue } from "@effect/atom-react";
@@ -984,7 +985,10 @@ export function PreviewView({
         <PreviewAnnotationComposer
           key={review.annotation.id}
           review={review}
-          sourceChanged={review.annotation.pageUrl !== url}
+          sourceChanged={
+            withoutPreviewAssetToken(review.annotation.pageUrl, new URL(url).origin) !==
+            withoutPreviewAssetToken(url, new URL(url).origin)
+          }
           threadRef={threadRef}
           tabId={runtimeTabId}
           zoomFactor={layoutZoomFactor}

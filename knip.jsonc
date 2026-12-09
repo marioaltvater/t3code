@@ -37,6 +37,7 @@
         "fixtures/*/*.js",
         "knip-schemas.ts",
         "build-cli-archive.ts",
+        "generate-release-notes.ts",
         "resolve-nightly-release.ts",
         "smoke-cli-archive.ts",
         "linux-after-pack.ts",

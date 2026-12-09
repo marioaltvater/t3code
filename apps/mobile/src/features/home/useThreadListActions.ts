@@ -926,7 +926,7 @@ export function useThreadListActions(): {
       const lifecycle = threadDropLifecycle(thread, "active", new Date().toISOString());
       if (!lifecycle.unpin && !lifecycle.unsettle && !lifecycle.unsnooze) return false;
       appAtomRegistry.set(threadDropBusyAtom, true);
-      try {
+      return (async () => {
         return (
           (!lifecycle.unpin || (await unpinThread(thread))) &&
           (!lifecycle.unsettle ||
@@ -936,9 +936,9 @@ export function useThreadListActions(): {
             !environmentSupports(thread.environmentId, "threadSnooze") ||
             (await unsnoozeThread(thread)))
         );
-      } finally {
+      })().finally(() => {
         appAtomRegistry.set(threadDropBusyAtom, false);
-      }
+      });
     }
     const reorderCapability = section === "pinned" ? "threadPinReorder" : "threadActiveReorder";
     const reorderableEnvironmentIds = environmentsSupporting(reorderCapability);

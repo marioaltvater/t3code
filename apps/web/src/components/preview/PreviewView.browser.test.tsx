@@ -35,6 +35,7 @@ const mocks = vi.hoisted(() => ({
   idleDesktopOverlay: false,
   loading: false,
   nativeServerTab: false,
+  pageUrl: "http://example.com/",
   streamedServerTab: false,
   desktopLoadsLoopback: true,
   serverEpoch: null as string | null,
@@ -112,7 +113,7 @@ vi.mock(import("~/previewStateStore"), async (original) => ({
         hasWebContents: true,
         navStatus: mocks.idleDesktopOverlay
           ? { _tag: "Idle" }
-          : { _tag: "Success", url: "http://example.com/", title: "Example" },
+          : { _tag: "Success", url: mocks.pageUrl, title: "Example" },
         canGoBack: false,
         canGoForward: false,
         loading: mocks.loading,
@@ -144,7 +145,7 @@ vi.mock(import("~/previewStateStore"), async (original) => ({
               threadId: "thread-1",
               tabId: "tab-1",
               runtime: mocks.nativeServerTab || mocks.streamedServerTab ? "server" : "desktop",
-              navStatus: { _tag: "Success", url: "http://example.com/", title: "Example" },
+              navStatus: { _tag: "Success", url: mocks.pageUrl, title: "Example" },
               canGoBack: false,
               canGoForward: false,
               updatedAt: "2026-07-13T00:00:00.000Z",
@@ -231,6 +232,11 @@ const TEST_THREAD_REF = {
   environmentId: EnvironmentId.make("environment-1"),
   threadId: ThreadId.make("thread-1"),
 } as const;
+vi.mock(import("~/hooks/useThreadRouteTarget"), async (original) => ({
+  ...(await original()),
+  useThreadRouteTarget: () => ({ kind: "server", threadRef: TEST_THREAD_REF }),
+}));
+
 const TEST_RUNTIME_TAB_ID = previewRuntimeTabId(TEST_THREAD_REF, null, "tab-1");
 
 function desktopMenu() {
@@ -298,6 +304,7 @@ function setup() {
   mocks.idleDesktopOverlay = false;
   mocks.loading = false;
   mocks.nativeServerTab = false;
+  mocks.pageUrl = "http://example.com/";
   mocks.streamedServerTab = false;
   mocks.desktopLoadsLoopback = true;
   mocks.serverEpoch = null;
@@ -381,9 +388,7 @@ describe("PreviewView", () => {
     await userEvent.click(page.getByRole("menuitem", { name: "Pin page to thread" }));
     expect(
       usePinnedBrowserPagesStore.getState().byThreadKey[scopedThreadKey(TEST_THREAD_REF)],
-    ).toEqual([
-      { url: "http://example.com/", title: "Example", profileId: DEFAULT_BROWSER_PROFILE_ID },
-    ]);
+    ).toEqual([{ url: mocks.pageUrl, title: "Example", profileId: DEFAULT_BROWSER_PROFILE_ID }]);
     await userEvent.click(page.getByRole("button", { name: "Preview menu" }));
     await userEvent.click(page.getByRole("menuitem", { name: "Unpin page from thread" }));
     expect(
@@ -453,6 +458,25 @@ describe("PreviewView", () => {
     await expect.element(input).toHaveValue("https://example.com/pinyin");
     expect(mocks.navigate).not.toHaveBeenCalled();
     expect(enter.defaultPrevented).toBe(true);
+  });
+
+  it("keeps the target marker when an asset token is redacted from the captured page", async () => {
+    setup();
+    mocks.pageUrl = `http://example.com/api/assets/payload.${"A".repeat(43)}/report.html`;
+    const picked = {
+      ...annotation("tokenized-page"),
+      pageUrl: "http://example.com/api/assets/report.html",
+      regions: [{ id: "point", rect: { x: 40, y: 40, width: 1, height: 1 } }],
+    };
+    mocks.pickElement.mockResolvedValueOnce({ annotation: picked });
+    await using _screen = await render(view());
+    await userEvent.click(page.getByRole("button", { name: "Annotate preview" }));
+    await expect.element(page.getByRole("dialog", { name: "Browser annotation" })).toBeVisible();
+    const marker = page
+      .getByRole("dialog", { name: "Browser annotation" })
+      .element().previousElementSibling!;
+    await expect.element(marker).toBeVisible();
+    expect(mocks.addPreviewAnnotation).not.toHaveBeenCalled();
   });
 
   it("reviews a captured target before attaching to its thread and waits for an explicit send", async () => {

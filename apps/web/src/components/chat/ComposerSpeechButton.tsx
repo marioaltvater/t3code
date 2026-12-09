@@ -16,7 +16,7 @@ type DownloadProgress = { downloaded: number; total: number } | null;
 
 const keepFocus = (event: PointerEvent) => event.preventDefault();
 
-export function resolveSpeechPresentation(
+function resolveSpeechPresentation(
   state: VoiceInputState,
   progress: DownloadProgress,
   resolve: MessageResolver = m,
