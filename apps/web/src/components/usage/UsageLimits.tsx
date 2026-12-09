@@ -3,6 +3,7 @@ import {
   type EnvironmentId,
   type ProviderConsumeResetCreditOutcome,
   ProviderConsumeResetCreditInput,
+  ProviderDriverKind,
   ServerProvider,
   ServerProviderResetCredits,
   ServerProviderUsageWindow,
@@ -415,6 +416,9 @@ export function UsageLimitsSection({
               ...config,
               providers: config.providers.filter((provider) => isVisible(provider.driver)),
               usageLimitSources: config.usageLimitSources?.flatMap((source) => {
+                if (source.kind === "codexCli" && !isVisible(ProviderDriverKind.make("codex"))) {
+                  return [];
+                }
                 const accounts = source.accounts.filter((account) => isVisible(account.driver));
                 return accounts.length === 0 && source.accounts.length > 0
                   ? []

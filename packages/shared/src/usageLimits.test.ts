@@ -21,6 +21,7 @@ import {
   collectLimitPools,
   elapsedShare,
   exhaustedUsageWindow,
+  localCodexUsageIsStale,
   paceOf,
   paceRemainingPercent,
   usesChatGptSharing,
@@ -38,6 +39,23 @@ const window = {
   windowDurationMins: 300,
   resetsAt: "2026-09-03T14:00:00.000Z",
 } as const;
+
+it("expires a local CLI reading independently of its usage percentages", () => {
+  const source = {
+    environmentId: EnvironmentId.make("local"),
+    environmentLabel: "Local",
+    checkedAt: "2026-09-03T12:00:00.000Z",
+    windows: [window],
+  };
+  expect(localCodexUsageIsStale(source, now + 14 * 60_000)).toBe(false);
+  expect(localCodexUsageIsStale(source, now + 15 * 60_000)).toBe(true);
+  expect(
+    localCodexUsageIsStale(
+      { ...source, windows: [{ ...window, resetsAt: source.checkedAt }] },
+      now,
+    ),
+  ).toBe(true);
+});
 
 function provider(overrides: Partial<ServerProvider>): ServerProvider {
   return {

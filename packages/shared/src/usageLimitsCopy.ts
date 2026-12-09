@@ -9,9 +9,11 @@ import type { MFunctionType } from "gt-i18n/types";
 
 import {
   collectExternalUsageLinks as collectExternalUsageLinksWith,
+  type collectLocalCodexUsage,
   cursorUsageWindowDetails as cursorUsageWindowDetailsBase,
   type LimitPool,
   type LimitPresentations,
+  localCodexUsageIsStale,
   providersWithLimits,
   type ResetCreditChoice,
   resetCountdown,
@@ -21,6 +23,27 @@ import {
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
+
+export function localCodexUsageNotice(
+  source: ReturnType<typeof collectLocalCodexUsage>[number],
+  now: number,
+  resolve: MFunctionType = mFallback,
+): string | null {
+  if (source.unavailable === "probeFailed")
+    return resolve(msg("Could not read local Codex CLI usage."));
+  if (localCodexUsageIsStale(source, now))
+    return resolve(msg("Stale reading. Refresh to check current usage."));
+  if (source.unavailable === "noWindows") return resolve(msg("No limits reported."));
+  return null;
+}
+
+export function bankedResetCreditsLabel(count: number, resolve: MFunctionType = mFallback) {
+  return resolve(
+    msg("{count, plural, one {{count} reset credit banked} other {{count} reset credits banked}}", {
+      count,
+    }),
+  );
+}
 
 const CURSOR_USAGE_WINDOW_COPY: Readonly<
   Record<string, { readonly label: string; readonly description: string }>
@@ -105,6 +128,7 @@ export function collectLimitNotices(
       if (notice) notices.add(`${label(environmentLabel, name)}: ${notice}`);
     }
     for (const source of presentation.serverConfig?.usageLimitSources ?? []) {
+      if (source.kind === "codexCli") continue;
       if (source.error) {
         notices.add(`${label(environmentLabel, source.label)}: ${source.error}`);
       } else if (

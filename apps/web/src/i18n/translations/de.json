@@ -13073,5 +13073,8 @@
   "b370aeb5ea88967c": "Der Browser-Tab konnte nicht geöffnet werden.",
   "ce15072092be8f59": "Kommentieren konnte nicht gestartet werden.",
   "d00fd4c53d59cb8f": "Klicken setzt eine Markierung, Ziehen wählt einen Bereich aus. ↑ ↓ wählen ein Element. Halte die Leertaste gedrückt, um die Seite zu bedienen.",
-  "2bad4d1a383dfa1d": "Vorschau: Seite kommentieren"
+  "2bad4d1a383dfa1d": "Vorschau: Seite kommentieren",
+  "f44c190407305045": "Could not read local Codex CLI usage.",
+  "9f09f009a9a12ca3": "Stale reading. Refresh to check current usage.",
+  "e185ebc571e13e3e": "Local Codex CLI account"
 }

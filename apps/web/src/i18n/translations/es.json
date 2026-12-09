@@ -13065,5 +13065,8 @@
   "b370aeb5ea88967c": "No se pudo abrir la pestaña del navegador.",
   "ce15072092be8f59": "No se pudo iniciar la anotación.",
   "d00fd4c53d59cb8f": "Haz clic para marcar un punto o arrastra para seleccionar un área. ↑ ↓ seleccionan un elemento. Mantén pulsado Espacio para usar la página.",
-  "2bad4d1a383dfa1d": "Vista previa: Anotar página"
+  "2bad4d1a383dfa1d": "Vista previa: Anotar página",
+  "f44c190407305045": "Could not read local Codex CLI usage.",
+  "9f09f009a9a12ca3": "Stale reading. Refresh to check current usage.",
+  "e185ebc571e13e3e": "Local Codex CLI account"
 }

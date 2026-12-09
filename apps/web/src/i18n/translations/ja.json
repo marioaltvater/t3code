@@ -13006,5 +13006,8 @@
   "b370aeb5ea88967c": "ブラウザーのタブを開けませんでした。",
   "ce15072092be8f59": "注釈を開始できませんでした。",
   "d00fd4c53d59cb8f": "クリックで位置を指定、ドラッグで範囲を選択します。↑ ↓ で要素を選び、スペースを押したままページを操作できます。",
-  "2bad4d1a383dfa1d": "プレビュー：ページに注釈を付ける"
+  "2bad4d1a383dfa1d": "プレビュー：ページに注釈を付ける",
+  "f44c190407305045": "Could not read local Codex CLI usage.",
+  "9f09f009a9a12ca3": "Stale reading. Refresh to check current usage.",
+  "e185ebc571e13e3e": "Local Codex CLI account"
 }

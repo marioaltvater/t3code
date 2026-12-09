@@ -5687,5 +5687,9 @@
   "99451a5d2d40440f": "{by}에서 철회했습니다.",
   "3ee30a50b70fffab": "{by}에서 철회했습니다: {reason}",
   "201490988858b511": "{by}에서 철회함",
-  "46d614fa7b4bf1e5": "워크플로 실행"
+  "46d614fa7b4bf1e5": "워크플로 실행",
+  "f44c190407305045": "Could not read local Codex CLI usage.",
+  "9f09f009a9a12ca3": "Stale reading. Refresh to check current usage.",
+  "4e5c248af2b654c9": "Local Codex CLI account",
+  "5602db67733bdfd7": "Checked {time}"
 }

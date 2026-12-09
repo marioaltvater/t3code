@@ -2,23 +2,28 @@ import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId } from "@t3tools/contracts";
 import { providerClients } from "@t3tools/client-runtime/provider-clients";
+import { toServerClock } from "@t3tools/client-runtime/clock";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import {
   collectHttpQuotaSources,
   collectLimitAccounts,
   collectLimitPools,
+  collectLocalCodexUsage,
   displayLimitWindows,
+  localCodexUsageIsStale,
   paceRemainingPercent,
   remainingPercent,
   type LimitAccount,
   type LimitPoolWindow,
 } from "@t3tools/shared/usageLimits";
 import {
+  bankedResetCreditsLabel,
   collectExternalUsageLinks,
   collectLimitNotices,
   cursorUsageWindowDetails,
+  localCodexUsageNotice,
 } from "@t3tools/shared/usageLimitsCopy";
-import { msg, T, useGT, useMessages, Var } from "gt-react-native";
+import { msg, T, useGT, useLocale, useMessages, Var } from "gt-react-native";
 import { Fragment, type ReactNode, useId, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useNowMinuteMs } from "../../lib/clock";
@@ -466,6 +471,63 @@ function PoolWindowCard({
   );
 }
 
+function LocalCodexUsageCard({
+  source,
+  now: clientNow,
+  showEnvironment,
+}: {
+  readonly source: ReturnType<typeof collectLocalCodexUsage>[number];
+  readonly now: number;
+  readonly showEnvironment: boolean;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const locale = useLocale();
+  const now = toServerClock(source.environmentId, clientNow);
+  const notice = localCodexUsageNotice(source, now, m);
+  const stale = localCodexUsageIsStale(source, now);
+  return (
+    <View className="gap-2 rounded-[24px] bg-grouped-card p-4">
+      <Text className="text-base font-t3-medium text-foreground">
+        {gt("Local Codex CLI account")}
+        {showEnvironment ? ` · ${source.environmentLabel}` : null}
+      </Text>
+      <Text className="text-xs text-foreground-muted">
+        {gt("Read-only")}
+        {" · "}
+        {gt("Checked {time}", {
+          time: new Date(source.checkedAt).toLocaleString(locale, {
+            dateStyle: "medium",
+            timeStyle: "short",
+          }),
+        })}
+      </Text>
+      {notice ? (
+        <Text accessibilityLiveRegion="polite" className="text-sm text-foreground-muted">
+          {notice}
+        </Text>
+      ) : null}
+      {source.windows.map((window) => {
+        const reset = stale ? null : resetLabels(window, now, m);
+        return (
+          <View key={window.id} className="flex-row justify-between gap-3">
+            <Text className="shrink text-sm text-foreground-muted">{window.label}</Text>
+            <Text className="text-sm text-foreground-muted">
+              {gt("{remaining}% left", { remaining: remainingPercent(window) })}
+              {reset ? ` · ${reset.compact}` : ""}
+            </Text>
+          </View>
+        );
+      })}
+      {source.bankedCredits !== undefined ? (
+        <Text className="text-xs text-foreground-muted">
+          {bankedResetCreditsLabel(source.bankedCredits, m)}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 export function UsageLimitsSection({
   now,
   failedLabels,
@@ -484,6 +546,7 @@ export function UsageLimitsSection({
       : new Map([...presentations].filter(([id]) => selectedEnvironmentIds.has(id)));
   const pools = collectLimitPools(collectLimitAccounts(selected), now);
   const quotaSources = collectHttpQuotaSources(selected);
+  const localCodex = collectLocalCodexUsage(selected);
   const m = useMessages();
   const notices = collectLimitNotices(selected, m);
   const externalLinks = collectExternalUsageLinks(selected, m);
@@ -495,13 +558,22 @@ export function UsageLimitsSection({
       notices.length === 0 &&
       failedLabels.length === 0 &&
       externalLinks.length === 0 &&
-      quotaSources.length === 0 ? (
+      quotaSources.length === 0 &&
+      localCodex.length === 0 ? (
         <Text className="py-12 text-center text-base text-foreground-muted">
           {selected.size === 0
             ? gt("Select an environment to see limits.")
             : gt("No provider on the selected environments reports subscription limits.")}
         </Text>
       ) : null}
+      {localCodex.map((source) => (
+        <LocalCodexUsageCard
+          key={source.environmentId}
+          source={source}
+          now={now}
+          showEnvironment={selected.size > 1}
+        />
+      ))}
       {quotaSources.map((source) => (
         <View key={source.key} className="gap-3 rounded-[24px] bg-grouped-card p-4">
           <Text className="text-base font-t3-medium text-foreground">{source.label}</Text>

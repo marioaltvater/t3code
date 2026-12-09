@@ -3,7 +3,9 @@ import {
   collectHttpQuotaSources,
   collectLimitAccounts,
   collectLimitPools,
+  collectLocalCodexUsage,
   displayLimitWindows,
+  localCodexUsageIsStale,
   type LimitAccount,
   type LimitPool,
   type LimitPoolMember,
@@ -12,6 +14,8 @@ import {
   remainingPercent,
   type ResetCreditChoice,
 } from "@t3tools/shared/usageLimits";
+import { toServerClock } from "@t3tools/client-runtime/clock";
+import { ProviderDriverKind } from "@t3tools/contracts";
 import { T, Var, useGT, useMessages } from "gt-react";
 import type { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
@@ -29,8 +33,9 @@ import {
 
 import { ensureLocalApi } from "../../localApi";
 import { usePrimarySettings } from "../../hooks/useSettings";
+import { useNowMinute } from "../../hooks/useNowMinute";
 import { cn } from "../../lib/utils";
-import { formatUpcomingTimestamp } from "../../timestampFormat";
+import { formatDateTimeTimestamp, formatUpcomingTimestamp } from "../../timestampFormat";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { providerClients } from "../settings/providerDriverMeta";
 import { RedactedSensitiveText } from "../settings/RedactedSensitiveText";
@@ -38,13 +43,22 @@ import { Button } from "../ui/button";
 import { OpenAI } from "../Icons";
 import { Alert, AlertTitle } from "../ui/alert";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
-import { PaceIcon, ResetCreditDialog, barColor, usePaceMark, useResetCredit } from "./UsageLimits";
 import {
+  LimitWindows,
+  PaceIcon,
+  ResetCreditDialog,
+  barColor,
+  usePaceMark,
+  useResetCredit,
+} from "./UsageLimits";
+import {
+  bankedResetCreditsLabel,
   collectExternalUsageLinks,
   collectLimitNotices,
   cursorUsageWindowDetails,
   formatDuration,
   formatResetsIn,
+  localCodexUsageNotice,
   resetCreditChoices,
 } from "@t3tools/shared/usageLimitsCopy";
 
@@ -679,6 +693,58 @@ function PoolSection({ pool, now }: { readonly pool: LimitPool; readonly now: nu
   );
 }
 
+function LocalCodexUsageCard({
+  source,
+  showEnvironment,
+}: {
+  readonly source: ReturnType<typeof collectLocalCodexUsage>[number];
+  readonly showEnvironment: boolean;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
+  const now = toServerClock(source.environmentId, Date.parse(`${useNowMinute()}:00Z`));
+  const notice = localCodexUsageNotice(source, now, m);
+  const windows = localCodexUsageIsStale(source, now)
+    ? source.windows.map((window) => ({ ...window, resetsAt: undefined }))
+    : source.windows;
+  return (
+    <section className="space-y-3 rounded-xl border p-4">
+      <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 className="text-sm font-medium">
+          <T>Local Codex CLI account</T>
+          {showEnvironment ? ` · ${source.environmentLabel}` : null}
+        </h2>
+        <p className="text-xs text-muted-foreground">
+          <T>Read-only</T>
+          {" · "}
+          {gt("Checked {time}", {
+            time: formatDateTimeTimestamp(source.checkedAt, timestampFormat),
+          })}
+        </p>
+      </header>
+      {notice ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {notice}
+        </p>
+      ) : null}
+      {windows.length > 0 ? (
+        <LimitWindows
+          driver={ProviderDriverKind.make("codex")}
+          windows={windows}
+          now={now}
+          compact
+        />
+      ) : null}
+      {source.bankedCredits !== undefined ? (
+        <p className="text-xs text-muted-foreground">
+          {bankedResetCreditsLabel(source.bankedCredits, m)}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
 export function UsageLimitsPooled({
   presentations,
   now,
@@ -692,6 +758,7 @@ export function UsageLimitsPooled({
   const segmentPopoverActions = useRef<PopoverPrimitive.Root.Actions | null>(null);
   const pools = collectLimitPools(collectLimitAccounts(presentations), now);
   const quotaSources = collectHttpQuotaSources(presentations);
+  const localCodex = collectLocalCodexUsage(presentations);
   const notices = collectLimitNotices(presentations, m);
   const externalLinks = collectExternalUsageLinks(presentations, m);
   return (
@@ -699,11 +766,19 @@ export function UsageLimitsPooled({
       {pools.length === 0 &&
       notices.length === 0 &&
       externalLinks.length === 0 &&
-      quotaSources.length === 0 ? (
+      quotaSources.length === 0 &&
+      localCodex.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           <T>No provider on the selected environments reports subscription limits.</T>
         </p>
       ) : null}
+      {localCodex.map((source) => (
+        <LocalCodexUsageCard
+          key={source.environmentId}
+          source={source}
+          showEnvironment={presentations.size > 1}
+        />
+      ))}
       <SegmentPopoverContext value={segmentPopover}>
         {pools.map((pool) => (
           <Fragment key={pool.driver}>
