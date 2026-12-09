@@ -135,15 +135,13 @@ export function PreviewAnnotationComposer({
     textarea.current?.focus({ preventScroll: true });
   }, []);
 
-  const capacityError = gt("You can attach up to {max} files per message.", {
-    max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  });
+  const capacityError = gt`You can attach up to ${{ max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} files per message.`;
   const addFiles = async (files: File[]) => {
     if (files.length === 0) return;
     setError(null);
     const accepted = files.filter((file) => classifyComposerAttachmentFile(file) === "image");
     if (accepted.length !== files.length)
-      setError(gt("Choose a GIF, HEIC, HEIF, JPEG, PNG, or WebP image."));
+      setError(gt`Choose a GIF, HEIC, HEIF, JPEG, PNG, or WebP image.`);
     if (images.length + pending.current + accepted.length > PROVIDER_SEND_TURN_MAX_ATTACHMENTS) {
       setError(capacityError);
       return;
@@ -153,7 +151,7 @@ export function PreviewAnnotationComposer({
     for (const source of accepted) {
       const image = await prepareReviewImage(source).catch(() => null);
       if (image) setImages((old) => [...old, image]);
-      else setError(gt("Could not attach {name}.", { name: source.name }));
+      else setError(gt`Could not attach ${{ name: source.name }}.`);
       pending.current--;
       setPreparing(pending.current);
     }
@@ -200,7 +198,7 @@ export function PreviewAnnotationComposer({
       <div
         ref={card}
         role="dialog"
-        aria-label={gt("Browser annotation")}
+        aria-label={gt`Browser annotation`}
         className="absolute flex max-h-[calc(100%-8px)] w-[min(24rem,calc(100%-8px))] flex-col overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-lg data-[dragging=true]:ring-2 data-[dragging=true]:ring-ring"
         data-dragging={dragging}
         onPaste={(e) => {
@@ -233,11 +231,11 @@ export function PreviewAnnotationComposer({
           field={{
             ref: textarea,
             value: comment,
-            "aria-label": gt("Annotation comment"),
-            placeholder: gt("Add a comment…"),
+            "aria-label": gt`Annotation comment`,
+            placeholder: gt`Add a comment…`,
             "aria-description": canSend
-              ? gt("Enter adds to the draft. Command/Ctrl+Enter sends the draft.")
-              : gt("Enter adds to the draft."),
+              ? gt`Enter adds to the draft. Command/Ctrl+Enter sends the draft.`
+              : gt`Enter adds to the draft.`,
             onChange: (e) => setComment(e.currentTarget.value),
           }}
           maximumCommentLength={COMPOSER_CONTEXT_PREVIEW_COMMENT_MAX_CHARS}
@@ -248,7 +246,7 @@ export function PreviewAnnotationComposer({
           error={
             error ??
             (review.cropFailed
-              ? gt("Screenshot unavailable. You can still add this annotation.")
+              ? gt`Screenshot unavailable. You can still add this annotation.`
               : null)
           }
           leading={
@@ -269,8 +267,8 @@ export function PreviewAnnotationComposer({
               <Button
                 variant="ghost-muted"
                 size="icon-sm-pill"
-                aria-label={gt("Attach images")}
-                title={gt("Attach images")}
+                aria-label={gt`Attach images`}
+                title={gt`Attach images`}
                 onClick={() => picker.current?.click()}
               >
                 <PaperclipIcon />
@@ -286,7 +284,7 @@ export function PreviewAnnotationComposer({
           {images.length > 0 && (
             <div className="mb-1 flex gap-3 overflow-x-auto overscroll-x-contain px-1.5 py-2 [&::-webkit-scrollbar]:h-(--app-scrollbar-width)">
               {images.map((image) => {
-                const label = image.id === crop?.id ? gt("Annotation screenshot") : image.name;
+                const label = image.id === crop?.id ? gt`Annotation screenshot` : image.name;
                 return (
                   <div key={image.id} className="relative shrink-0">
                     <img
@@ -310,7 +308,7 @@ export function PreviewAnnotationComposer({
           )}
           {preparing > 0 && (
             <span role="status" className="px-1 text-xs text-muted-foreground">
-              {gt("Preparing images…")}
+              {gt`Preparing images…`}
             </span>
           )}
         </InlineCommentComposer>

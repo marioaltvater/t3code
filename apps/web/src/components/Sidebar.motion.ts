@@ -60,7 +60,7 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
   const running = new Map<HTMLElement, { animation: Animation; offset: number }>();
   const entering = new Map<HTMLElement, { animation: Animation; travel: number }>();
   const exiting = new Map<HTMLElement, Animation>();
-  let released: Map<HTMLElement | string, number> | null = null;
+  let released: { tops: Map<HTMLElement | string, number>; scrollTop: number } | null = null;
   let landing: {
     key: string;
     clone: HTMLElement;
@@ -85,9 +85,22 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
     node.style.visibility = "hidden";
   };
   const scroller = parent.closest<HTMLElement>('[data-slot="scroll-area-viewport"]');
+  const originalPaddingBottom = parent.style.paddingBottom;
+  let releasePadding = 0;
   let scrollTop = scroller?.scrollTop ?? 0;
+  const setReleasePadding = (padding: number) => {
+    releasePadding = padding;
+    parent.style.paddingBottom = padding > 0 ? `${padding}px` : originalPaddingBottom;
+  };
+  const trimReleasePadding = () => {
+    if (!scroller || releasePadding === 0) return;
+    const spare = scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop;
+    if (spare > 0) setReleasePadding(Math.max(0, releasePadding - spare));
+  };
   const trackScroll = () => {
-    scrollTop = scroller?.scrollTop ?? 0;
+    const nextTop = scroller?.scrollTop ?? 0;
+    if (nextTop < scrollTop) trimReleasePadding();
+    scrollTop = nextTop;
   };
   scroller?.addEventListener("scroll", trackScroll, { passive: true });
 
@@ -186,6 +199,13 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
         suspend();
         return;
       }
+      if (released !== null && scroller !== null) {
+        // Removing drag-only overflow can clamp the viewport. Keep only the space the release
+        // position needs; scrolling back up removes it without moving any visible row.
+        const missing = released.scrollTop - (scroller.scrollHeight - scroller.clientHeight);
+        if (missing > 0) setReleasePadding(releasePadding + missing);
+        scroller.scrollTop = released.scrollTop;
+      } else trimReleasePadding();
       const next = new Map(
         listRows(parent)
           .filter(
@@ -323,7 +343,7 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
         if (!reducedMotion?.matches) {
           const offsets = new Map<HTMLElement, number>();
           for (const [node, position] of next) {
-            const top = released.get(rowKey(node));
+            const top = released.tops.get(rowKey(node));
             if ((landing && node.dataset?.threadItem === landing.key) || position.height === 0)
               continue;
             const destination = node.dataset?.threadItem ? node : rowVisual(node);
@@ -339,7 +359,7 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
             if (
               !node.dataset.threadItem ||
               node.dataset.threadItem === current?.key ||
-              released.has(rowKey(node)) ||
+              released.tops.has(rowKey(node)) ||
               node.offsetHeight === 0
             )
               continue;
@@ -435,9 +455,9 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
           ).getBoundingClientRect();
           return { node, visual, rect };
         });
-      released = new Map();
+      released = { tops: new Map(), scrollTop: scroller?.scrollTop ?? 0 };
       for (const { node, visual, rect } of rows) {
-        released.set(rowKey(node), rect.top);
+        released.tops.set(rowKey(node), rect.top);
         if (!node.dataset.threadDragging || !node.dataset.threadItem || reducedMotion?.matches)
           continue;
         const clone = inertCopy(visual);
@@ -471,6 +491,7 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
       suspend();
       reducedMotion?.removeEventListener("change", onMotionPreferenceChange);
       scroller?.removeEventListener("scroll", trackScroll);
+      parent.style.paddingBottom = originalPaddingBottom;
       disposed = true;
     },
   };

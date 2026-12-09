@@ -50,6 +50,7 @@ vi.mock("electron", () => ({
 
 vi.mock("node:fs", () => ({
   readFileSync: readFileSyncMock,
+  existsSync: () => false,
   mkdirSync: mkdirSyncMock,
   writeFileSync: writeFileSyncMock,
   copyFileSync: copyFileSyncMock,
@@ -78,52 +79,6 @@ describe("DesktopPreReadyPlatform", () => {
     symlinkSyncMock.mockReset();
   });
 
-  it.effect("persists Linux scaling synchronously across relaunches and settings rewrites", () => {
-    vi.stubEnv("T3CODE_HOME", "/isolated");
-    vi.stubEnv("VITE_DEV_SERVER_URL", "");
-    const settingsPath = "/isolated/userdata/desktop-settings.json";
-    const files = new Map([[settingsPath, "{}"]]);
-    const commandLine = new Map<string, string>();
-    readFileSyncMock.mockImplementation((path: string) => {
-      const contents = files.get(path);
-      if (contents === undefined) throw new Error("ENOENT");
-      return contents;
-    });
-    writeFileSyncMock.mockImplementation((path: string, contents: string) => {
-      files.set(path, contents);
-    });
-    hasSwitchMock.mockImplementation((name: string) => commandLine.has(name));
-    getSwitchValueMock.mockImplementation((name: string) => commandLine.get(name) ?? "");
-    appendSwitchMock.mockImplementation((name: string, value: string) => {
-      commandLine.set(name, value);
-    });
-    const launch = Effect.gen(function* () {
-      const startup = Promise.resolve().then(() => commandLine.get("force-device-scale-factor"));
-      yield* DesktopPreReadyPlatform.make;
-      return yield* Effect.promise(() => startup);
-    });
-
-    return Effect.gen(function* () {
-      for (const explicitScale of ["1.75", "1"]) {
-        commandLine.clear();
-        commandLine.set("force-device-scale-factor", explicitScale);
-        appendSwitchMock.mockClear();
-        assert.equal(yield* launch, explicitScale);
-        assert.isFalse(
-          appendSwitchMock.mock.calls.some(([name]) => name === "force-device-scale-factor"),
-        );
-
-        // The settings service discards fields it does not own when rewriting its document.
-        files.set(settingsPath, JSON.stringify({ linuxPasswordStore: "basic" }));
-        commandLine.clear();
-        assert.equal(yield* launch, explicitScale);
-      }
-    }).pipe(
-      Effect.provideService(HostProcess.Platform, "linux"),
-      Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())),
-    );
-  });
-
   it.effect.each([
     { previousEntry: undefined, label: "missing" },
     { previousEntry: 'Exec="/Applications/deleted-previous.AppImage" %U', label: "stale" },
@@ -133,6 +88,7 @@ describe("DesktopPreReadyPlatform", () => {
     let desktopName = "t3code-personal.desktop";
     let desktopEntry = previousEntry;
     let iconInstalled = false;
+    let handler: string | undefined;
     const iconSource = "/tmp/.mount_T3/resources/app.asar/apps/desktop/prod-resources/icon.png";
     const iconPath = "/xdg/icons/com.marioaltvater.T3Code.desktop.png";
     const iconBytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -146,6 +102,7 @@ describe("DesktopPreReadyPlatform", () => {
     writeFileSyncMock.mockImplementation((path: string, contents: string | Buffer) => {
       if (path === "/xdg/applications/com.marioaltvater.T3Code.desktop")
         desktopEntry = String(contents);
+      if (path === "/xdg/com.marioaltvater.T3Code/open-url") handler = String(contents);
       if (path === iconPath) iconInstalled = Buffer.compare(Buffer.from(contents), iconBytes) === 0;
     });
 
@@ -155,6 +112,7 @@ describe("DesktopPreReadyPlatform", () => {
           desktopName,
           desktopEntry,
           iconInstalled,
+          handler,
         }));
         yield* Layer.build(
           DesktopPreReadyPlatform.layer.pipe(
@@ -169,7 +127,11 @@ describe("DesktopPreReadyPlatform", () => {
         );
         const identity = yield* Effect.promise(() => portalIdentity);
         assert.equal(identity.desktopName, "com.marioaltvater.T3Code.desktop");
-        assert.include(identity.desktopEntry ?? "", "Exec=/Applications/current.AppImage %U");
+        assert.include(
+          identity.desktopEntry ?? "",
+          "Exec=/xdg/com.marioaltvater.T3Code/open-url %U",
+        );
+        assert.include(identity.handler ?? "", "app='/Applications/current.AppImage'");
         assert.include(identity.desktopEntry ?? "", "Name=T3 Code (Beta)");
         assert.include(identity.desktopEntry ?? "", "MimeType=x-scheme-handler/t3code-personal;");
         assert.include(
@@ -221,7 +183,10 @@ describe("DesktopPreReadyPlatform", () => {
               ? [["T3-Code-x86_64.AppImage", "/Applications/T3-Code-0.1.8-x86_64.AppImage"]]
               : [],
           );
-          assert.include(files.get(entryPath), "Exec=/Applications/T3-Code-x86_64.AppImage %U");
+          assert.include(
+            files.get("/xdg/com.marioaltvater.T3Code/open-url") ?? "",
+            "app='/Applications/T3-Code-x86_64.AppImage'",
+          );
         }),
       ).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())));
     },

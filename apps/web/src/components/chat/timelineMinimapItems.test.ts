@@ -258,3 +258,14 @@ describe("timeline minimap previews", () => {
     expect(preview?.assistantText).toBe("Build log");
   });
 });
+
+it("keeps single tildes in user minimap text", () => {
+  expect(
+    resolveTimelineMinimapPreview({
+      id: "tilde",
+      rowIndex: 0,
+      userText: "Deploy takes 2~3 days, review 4~5 days",
+      assistantText: null,
+    })?.userText,
+  ).toBe("Deploy takes 2~3 days, review 4~5 days");
+});

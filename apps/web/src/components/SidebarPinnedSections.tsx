@@ -158,30 +158,30 @@ export function SidebarThreadSectionHeader({
             ? [
                 {
                   id: "new",
-                  label: gt("New section…"),
+                  label: gt`New section…`,
                   disabled: state.sidebarPinnedSections.length >= MAX_SIDEBAR_PINNED_SECTIONS,
                 },
               ]
             : []),
           ...(section
             ? [
-                { id: "rename", label: gt("Rename section…") },
-                { id: "up", label: gt("Move section up"), disabled: index === 0 },
+                { id: "rename", label: gt`Rename section…` },
+                { id: "up", label: gt`Move section up`, disabled: index === 0 },
                 {
                   id: "down",
-                  label: gt("Move section down"),
+                  label: gt`Move section down`,
                   disabled: index === state.sidebarPinnedSections.length - 1,
                 },
-                { id: "delete", label: gt("Delete section"), destructive: true },
+                { id: "delete", label: gt`Delete section`, destructive: true },
               ]
             : []),
           {
             id: "display",
-            label: gt("Display"),
+            label: gt`Display`,
             separatorBefore: shelf === "pinned",
             children: [
-              { id: "display:default", label: gt("Default"), checked: !compact },
-              { id: "display:compact", label: gt("Compact"), checked: compact },
+              { id: "display:default", label: gt`Default`, checked: !compact },
+              { id: "display:compact", label: gt`Compact`, checked: compact },
             ],
           },
         ],
@@ -249,7 +249,7 @@ export function SidebarThreadSectionHeader({
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={gt("Manage {section}", { section: label })}
+            aria-label={gt`Manage ${{ section: label }}`}
             aria-haspopup="menu"
             aria-expanded={menuOpen}
             onClick={(event) => {
@@ -303,7 +303,7 @@ function PinnedSectionDialog({ sectionId }: { sectionId: string | null }) {
                   ? sectionId
                   : null;
             if (result === null) {
-              setError(gt("Choose a unique section name. You can create up to 20 sections."));
+              setError(gt`Choose a unique section name. You can create up to 20 sections.`);
               return;
             }
             finishSectionRequest(result);
@@ -311,7 +311,7 @@ function PinnedSectionDialog({ sectionId }: { sectionId: string | null }) {
         >
           <DialogHeader>
             <DialogTitle>
-              {sectionId === null ? gt("New pinned section") : gt("Rename section")}
+              {sectionId === null ? gt`New pinned section` : gt`Rename section`}
             </DialogTitle>
             <DialogDescription>
               <T>Keep related pinned threads together on this device.</T>
@@ -327,7 +327,7 @@ function PinnedSectionDialog({ sectionId }: { sectionId: string | null }) {
                 autoFocus
                 value={name}
                 maxLength={MAX_SIDEBAR_SECTION_NAME_LENGTH}
-                placeholder={gt("Enter a section name")}
+                placeholder={gt`Enter a section name`}
                 onChange={(event) => {
                   setName(event.target.value);
                   setError(null);
@@ -347,7 +347,7 @@ function PinnedSectionDialog({ sectionId }: { sectionId: string | null }) {
               <T>Cancel</T>
             </Button>
             <Button type="submit" disabled={!name.trim()}>
-              {sectionId === null ? gt("Create section") : gt("Save")}
+              {sectionId === null ? gt`Create section` : gt`Save`}
             </Button>
           </DialogFooter>
         </form>

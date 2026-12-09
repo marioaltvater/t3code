@@ -42,6 +42,9 @@ const mocks = vi.hoisted(() => ({
   recordingTabIds: new Set<string>(),
   recordingRuntimeTabId: null as string | null,
   recordVisitForThread: vi.fn(),
+  captureScreenshot: vi.fn(),
+  stopBrowserRecording: vi.fn(),
+  readArtifact: vi.fn(async (_path: string) => new Uint8Array([1, 2, 3])),
 }));
 
 const STUB_BROWSER_DEFAULTS = {
@@ -59,6 +62,9 @@ vi.mock(import("./previewBridge"), async (original) => ({
   previewBridge: {
     navigate: mocks.navigate,
     pickElement: mocks.pickElement,
+    captureScreenshot: mocks.captureScreenshot,
+    readArtifact: mocks.readArtifact,
+    revealArtifact: vi.fn(async () => undefined),
     cancelPickElement: mocks.cancelPickElement,
     refresh: vi.fn(async () => undefined),
     goBack: vi.fn(async () => undefined),
@@ -218,6 +224,8 @@ import { PreviewView } from "./PreviewView";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { usePinnedBrowserPagesStore } from "~/pinnedBrowserPagesStore";
 import { ToastProvider } from "~/components/ui/toast";
+import { ComposerHandleContext } from "~/composerHandleContext";
+import type { ChatComposerHandle } from "../chat/ChatComposer";
 
 const TEST_THREAD_REF = {
   environmentId: EnvironmentId.make("environment-1"),
@@ -281,6 +289,8 @@ function setup() {
   vi.clearAllMocks();
   mocks.readEnvironmentScope.mockReset().mockReturnValue(true);
   mocks.pickElement.mockReset();
+  mocks.captureScreenshot.mockReset();
+  mocks.stopBrowserRecording.mockReset();
   mocks.pictureInPicture = false;
   mocks.showEmptyState = false;
   mocks.idleServerTab = false;
@@ -302,6 +312,59 @@ function setup() {
 }
 
 describe("PreviewView", () => {
+  const savedCapture = (kind: "screenshot" | "recording", sizeBytes = 3) => {
+    const artifact =
+      kind === "screenshot"
+        ? { id: "shot", path: "/artifacts/shot.png", mimeType: "image/png", sizeBytes }
+        : { id: "clip", path: "/artifacts/clip.webm", mimeType: "video/webm", sizeBytes };
+    if (kind === "recording") {
+      mocks.recordingRuntimeTabId = TEST_RUNTIME_TAB_ID;
+      mocks.stopBrowserRecording.mockResolvedValue(artifact);
+    } else {
+      mocks.captureScreenshot.mockResolvedValue(artifact);
+    }
+    return artifact;
+  };
+
+  const renderWithComposer = (handle: Partial<ChatComposerHandle>) =>
+    render(
+      <ComposerHandleContext value={{ current: handle as ChatComposerHandle }}>
+        <ToastProvider timeout={0}>{view()}</ToastProvider>
+      </ComposerHandleContext>,
+    );
+
+  it.each([
+    { kind: "screenshot", capture: "Capture screenshot", saved: "Screenshot saved" },
+  ] as const)("stages a saved $kind in its chat from Attach to chat", async (capture) => {
+    setup();
+    const artifact = savedCapture(capture.kind);
+    const attachFilesToThread = vi.fn(async (_threadRef: unknown, _files: File[]) => true);
+    const attachmentLimitFor = vi.fn(() => ({ maxBytes: 1024 }));
+    await using _screen = await renderWithComposer({ attachFilesToThread, attachmentLimitFor });
+    await userEvent.click(page.getByRole("button", { name: capture.capture }));
+    await expect.element(page.getByText(capture.saved)).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Copy path" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Copy image" })).not.toBeInTheDocument();
+    await userEvent.click(page.getByRole("button", { name: "Attach to chat" }));
+
+    await vi.waitFor(() => expect(attachFilesToThread).toHaveBeenCalledOnce());
+    expect(attachmentLimitFor).toHaveBeenCalledWith(TEST_THREAD_REF, {
+      name: artifact.path.slice(11),
+      type: artifact.mimeType,
+    });
+    expect(mocks.readArtifact).toHaveBeenCalledWith(artifact.id, 1024);
+    const [threadRef, [file]] = attachFilesToThread.mock.calls[0]!;
+    expect(threadRef).toBe(TEST_THREAD_REF);
+    expect(file).toMatchObject({ name: artifact.path.slice(11), type: artifact.mimeType, size: 3 });
+
+    attachmentLimitFor.mockReturnValue(null as never);
+    await userEvent.click(page.getByRole("button", { name: "Attach to chat" }));
+    await expect
+      .element(page.getByText("Open the chat this capture came from and try again."))
+      .toBeVisible();
+    expect(mocks.readArtifact).toHaveBeenCalledOnce();
+  });
+
   it("shows pinning as unavailable until the browser has a page", async () => {
     setup();
     mocks.showEmptyState = true;

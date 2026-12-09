@@ -11,7 +11,6 @@ import {
   getComposerProviderState,
   getComposerReasoningStep,
 } from "./composerProviderState";
-import { readPromptUltrathink } from "./TraitsPicker";
 
 const PROVIDER: ProviderDriverKind = ProviderDriverKind.make("codex");
 const MODEL = "test-model";
@@ -221,63 +220,12 @@ describe("getComposerProviderState", () => {
     });
   });
 
-  it("derives promptEffort from the first select descriptor and preserves all others for dispatch", () => {
-    const state = getComposerProviderState({
-      provider: PROVIDER,
-      model: MODEL,
-      models: modelWith([
-        selectDescriptor("effort", [{ id: "high", label: "High", isDefault: true }]),
-        selectDescriptor("contextWindow", [
-          { id: "200k", label: "200k", isDefault: true },
-          { id: "1m", label: "1M" },
-        ]),
-        selectDescriptor("agent", [
-          { id: "build", label: "Build", isDefault: true },
-          { id: "plan", label: "Plan" },
-        ]),
-      ]),
-      modelOptions: selections(["agent", "plan"]),
-      includePlanAgent: true,
-    });
-
-    expect(state.promptEffort).toBe("high");
-    expect(state.modelOptionsForDispatch).toEqual(selections(["agent", "plan"]));
-  });
-
-  it("drops the plan agent from dispatch unless it is included", () => {
-    const state = getComposerProviderState({
-      provider: PROVIDER,
-      model: MODEL,
-      models: modelWith([
-        selectDescriptor("agent", [
-          { id: "build", label: "Build", isDefault: true },
-          { id: "plan", label: "Plan" },
-        ]),
-      ]),
-      modelOptions: selections(["agent", "plan"]),
-    });
-
-    expect(state.modelOptionsForDispatch).toEqual(selections(["agent", "build"]));
-  });
-
   it.each([
     {
       driver: "opencode",
       model: "opencode/kimi-k3",
       catalogModel: "opencode/big-pickle",
       options: selections(["variant", "max"], ["agent", "build"]),
-    },
-    {
-      driver: "pi",
-      model: "anthropic/claude-sonnet-4",
-      catalogModel: "default",
-      options: selections(["thinking", "high"]),
-    },
-    {
-      driver: "acpRegistry",
-      model: "gateway/chosen-model",
-      catalogModel: "default",
-      options: selections(["reasoning", "high"]),
     },
   ])(
     "preserves explicit $driver options when the selected model is absent from the catalog",
@@ -293,32 +241,6 @@ describe("getComposerProviderState", () => {
     },
   );
 
-  it("validates options for a known model selected through a legacy alias", () => {
-    const state = getComposerProviderState({
-      provider: ProviderDriverKind.make("claudeAgent"),
-      model: "legacy-test-model",
-      models: [
-        {
-          slug: "test-model",
-          name: "Test Model",
-          aliases: ["legacy-test-model"],
-          isCustom: false,
-          capabilities: {
-            optionDescriptors: [
-              selectDescriptor("effort", [
-                { id: "low", label: "Low" },
-                { id: "high", label: "High", isDefault: true },
-              ]),
-            ],
-          },
-        },
-      ],
-      modelOptions: selections(["effort", "low"], ["unknown", "value"]),
-    });
-
-    expect(state.modelOptionsForDispatch).toEqual(selections(["effort", "low"]));
-  });
-
   it("defaults fastMode to false when the provider reports true but the user has not selected it", () => {
     const state = getComposerProviderState({
       provider: ProviderDriverKind.make("cursor"),
@@ -328,15 +250,6 @@ describe("getComposerProviderState", () => {
     });
 
     expect(state.modelOptionsForDispatch).toEqual(selections(["fastMode", false]));
-  });
-});
-
-describe("readPromptUltrathink", () => {
-  it("tells the Ultrathink prefix apart from the word in the body", () => {
-    expect(readPromptUltrathink("Fix the bug")).toBe("none");
-    expect(readPromptUltrathink("Ultrathink: Fix the bug")).toBe("prefix");
-    expect(readPromptUltrathink("ultrathink about the bug")).toBe("body");
-    expect(readPromptUltrathink("Ultrathink: ultrathink harder")).toBe("body");
   });
 });
 

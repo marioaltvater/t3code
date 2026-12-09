@@ -23,7 +23,7 @@ import {
   getProviderOptionCurrentLabel,
   getProviderOptionDescriptors,
   isClaudeUltrathinkPrompt,
-  normalizeModelSlug,
+  resolveSelectableModel,
 } from "@t3tools/shared/model";
 import { memo, type ReactNode, useRef } from "react";
 import { GaugeIcon, ZapIcon } from "lucide-react";
@@ -127,7 +127,7 @@ function getSelectedTraits(
   const caps = getProviderModelCapabilities(models, model, provider, includePlanAgent);
   const modelIsUnavailable =
     keepsUnavailableModelOptions(provider, model) &&
-    !models.some((candidate) => candidate.slug === normalizeModelSlug(model, provider));
+    resolveSelectableModel(provider, model, models) === null;
   const descriptors = modelIsUnavailable
     ? buildUnavailableModelOptionDescriptors(
         includePlanAgent
@@ -548,8 +548,8 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
                     <span className="flex w-full min-w-0 items-center justify-between gap-3">
                       <span>
                         {value === "on"
-                          ? gt("On", { $context: "enabled model option" })
-                          : gt("Off", { $context: "disabled model option" })}
+                          ? gt({ context: "enabled model option" })`On`
+                          : gt({ context: "disabled model option" })`Off`}
                       </span>
                     </span>
                   </MenuRadioItem>

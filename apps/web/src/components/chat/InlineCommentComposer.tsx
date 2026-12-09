@@ -1,6 +1,7 @@
 import { CornerDownLeftIcon } from "lucide-react";
-import { useGT, useLocale } from "gt-react";
+import { useGT } from "gt-react";
 import { useId, useRef, type ComponentProps, type ReactNode } from "react";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { textDirection } from "~/textDirection";
 import { Button } from "../ui/button";
 import { TextFieldSpeechControls, type TextFieldSpeech } from "~/speech/useTextFieldSpeech";
@@ -29,7 +30,7 @@ export function InlineCommentComposer({
   error?: ReactNode;
 }) {
   const gt = useGT();
-  const locale = useLocale();
+  const locale = useFormattingLocale();
   const errorId = useId();
   const saveButton = useRef<HTMLButtonElement>(null);
   const tooLong = field.value.length > maximumCommentLength;
@@ -85,7 +86,7 @@ export function InlineCommentComposer({
               saveButton.current?.focus();
               return;
             }
-            if (event.key !== "Enter" || event.shiftKey) return;
+            if (event.key !== "Enter" || event.shiftKey || event.altKey) return;
             event.preventDefault();
             if (!event.repeat) submit(event.ctrlKey || event.metaKey ? onSend : onSubmit);
           }}
@@ -94,9 +95,7 @@ export function InlineCommentComposer({
       {tooLong || error ? (
         <p id={errorId} role="status" className="px-1.5 py-1 text-xs text-destructive">
           {tooLong
-            ? gt("Comments can contain up to {count} characters.", {
-                count: maximumCommentLength.toLocaleString(locale),
-              })
+            ? gt`Comments can contain up to ${{ count: maximumCommentLength.toLocaleString(locale) }} characters.`
             : error}
         </p>
       ) : null}
@@ -108,11 +107,11 @@ export function InlineCommentComposer({
             type="button"
             variant="ghost-muted"
             size="sm-pill"
-            title={gt("Cancel (Esc)")}
+            title={gt`Cancel (Esc)`}
             onPointerDown={(event) => event.preventDefault()}
             onClick={onCancel}
           >
-            {gt("Cancel")}
+            {gt`Cancel`}
           </Button>
           <Button
             ref={saveButton}
@@ -123,7 +122,7 @@ export function InlineCommentComposer({
             onPointerDown={(event) => event.preventDefault()}
             onClick={() => submit(onSubmit)}
           >
-            {gt("Save", { $context: "verb, saves the comment" })}
+            {gt({ context: "verb, saves the comment" })`Save`}
             <CornerDownLeftIcon aria-hidden="true" />
           </Button>
         </div>

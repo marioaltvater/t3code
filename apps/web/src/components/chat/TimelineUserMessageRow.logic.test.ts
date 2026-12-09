@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
-import { ComposerContextId, type PreviewAnnotationContextRecord } from "@t3tools/contracts";
+import {
+  ComposerContextId,
+  type ComposerContextRecord,
+  type PreviewAnnotationContextRecord,
+} from "@t3tools/contracts";
 import { resolvePreviewAnnotationImage } from "./TimelineUserMessageRow.logic";
 
 describe("annotation screenshot matching", () => {
@@ -23,23 +27,37 @@ describe("annotation screenshot matching", () => {
       mimeType: "image/png",
       sizeBytes: 90,
     };
-    const input = {
-      record,
-      recordsById: new Map(),
-      userImages: [crop],
-      previewImages: [crop],
-      annotationRecordIds: ["preview-first", "preview-second"],
+    const cropContextId = ComposerContextId.make("image-crop");
+    const recordsById = new Map<string, ComposerContextRecord>([
+      [
+        cropContextId,
+        {
+          version: 1,
+          kind: "image",
+          contextId: cropContextId,
+          label: crop.name,
+          attachmentId: crop.id,
+          name: crop.name,
+          mimeType: crop.mimeType,
+          sizeBytes: crop.sizeBytes,
+        },
+      ],
+    ]);
+    const input = { record, recordsById, userImages: [crop], legacy: false };
+    const second = {
+      ...record,
+      contextId: ComposerContextId.make("preview-second"),
+      annotationId: "second",
     };
     expect(resolvePreviewAnnotationImage(input)).toBeNull();
+    expect(resolvePreviewAnnotationImage({ ...input, record: second })).toBeNull();
     expect(
       resolvePreviewAnnotationImage({
         ...input,
-        record: {
-          ...record,
-          contextId: ComposerContextId.make("preview-second"),
-          annotationId: "second",
-        },
+        record: { ...second, screenshotContextId: cropContextId },
       }),
     ).toBe(crop);
+    expect(resolvePreviewAnnotationImage({ ...input, legacy: true })).toBeNull();
+    expect(resolvePreviewAnnotationImage({ ...input, record: second, legacy: true })).toBe(crop);
   });
 });

@@ -28,7 +28,7 @@ function readTops(list: HTMLElement) {
       : [node],
   );
   for (const child of rows) {
-    if (child instanceof HTMLElement) tops.set(child, child.offsetTop);
+    if (child instanceof HTMLElement) tops.set(child, list.offsetTop + child.offsetTop);
   }
   return tops;
 }

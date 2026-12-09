@@ -1,7 +1,9 @@
 import type { AnyRouter } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { subscribePreviewAction, type PreviewAction } from "../components/preview/previewActionBus";
 import { isMacPlatform } from "../lib/utils";
+import * as session from "../state/session";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { installChatRouteCommands } from "./chatRouteCommands";
 import { dispatchMenuAction } from "./dispatcher";
@@ -21,14 +23,20 @@ function setup() {
   scratch.startScratchThread.mockReset().mockResolvedValue(null);
 }
 
-type Match = { readonly routeId: string; readonly pathname: string };
+vi.mock(import("../state/session"), { spy: true });
+
+type Match = {
+  readonly routeId: string;
+  readonly pathname: string;
+  readonly params?: { readonly environmentId: string; readonly threadId: string };
+};
 
 function routerAt(matches: Match[]) {
-  const state = { matches: matches.map((match) => ({ ...match, params: {} })) };
+  const state = { matches };
   return {
     router: { state } as unknown as AnyRouter,
     navigate: (next: Match[]) => {
-      state.matches = next.map((match) => ({ ...match, params: {} }));
+      state.matches = next;
     },
   };
 }
@@ -123,7 +131,7 @@ describe("chat route commands", () => {
     expect(scratch.startScratchThread).toHaveBeenCalledOnce();
   });
 
-  it("leaves zoom keys to the app unless the focused right panel shows a browser", () => {
+  it("leaves browser shortcuts to the app unless the focused right panel shows a browser", () => {
     const { router } = routerAt(CHAT);
     using stack = new DisposableStack();
     stack.defer(installChatRouteCommands(router));
@@ -135,11 +143,58 @@ describe("chat route commands", () => {
     stack.defer(() => panel.remove());
     pullRequestTab.focus();
 
-    for (const key of ["=", "+", "-", "0"]) expect(pressMod(key).defaultPrevented).toBe(false);
+    for (const key of ["r", "l", "=", "+", "-", "0"])
+      expect(pressMod(key).defaultPrevented).toBe(false);
 
     const browser = document.createElement("div");
     browser.setAttribute("data-preview-view", "");
     panel.append(browser);
-    for (const key of ["=", "+", "-", "0"]) expect(pressMod(key).defaultPrevented).toBe(true);
+    for (const key of ["r", "l", "=", "+", "-", "0"])
+      expect(pressMod(key).defaultPrevented).toBe(true);
+  });
+
+  it("leaves Find unclaimed on Diff but routes it to Files and Browser on a thread", () => {
+    const { router } = routerAt([
+      ...CHAT,
+      {
+        routeId: "/_chat/$environmentId/$threadId",
+        pathname: "/local/thread-1",
+        params: { environmentId: "local", threadId: "thread-1" },
+      },
+    ]);
+    using _scope = vi.spyOn(session, "readEnvironmentScope").mockReturnValue(true);
+    using stack = new DisposableStack();
+    stack.defer(installChatRouteCommands(router));
+    const actions: PreviewAction[] = [];
+    stack.defer(subscribePreviewAction((action) => actions.push(action)));
+    const panel = document.createElement("div");
+    panel.setAttribute("data-preview-panel-mode", "inline");
+    const tab = document.createElement("button");
+    tab.textContent = "Diff";
+    const files = document.createElement("div");
+    files.setAttribute("data-panel-find-responder", "");
+    files.hidden = true;
+    panel.append(tab, files);
+    document.body.append(panel);
+    stack.defer(() => panel.remove());
+    tab.focus();
+
+    expect(pressMod("f").defaultPrevented).toBe(false);
+    expect(actions).toEqual([]);
+
+    tab.textContent = "Files";
+    files.hidden = false;
+    expect(pressMod("f").defaultPrevented).toBe(true);
+    expect(actions.splice(0)).toEqual(["find"]);
+
+    files.hidden = true;
+    const browser = document.createElement("div");
+    browser.setAttribute("data-preview-view", "");
+    browser.tabIndex = 0;
+    panel.append(browser);
+    browser.focus();
+
+    expect(pressMod("f").defaultPrevented).toBe(true);
+    expect(actions).toEqual(["find"]);
   });
 });

@@ -2,7 +2,6 @@ import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 import { m } from "../i18n/messages";
 import { useAtomValue } from "@effect/atom-react";
 import { msg, useGT } from "gt-react";
-import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import * as Schema from "effect/Schema";
 import {
@@ -12,7 +11,13 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { useLocation, useNavigate, useRouter, type AnyRouter } from "@tanstack/react-router";
+import {
+  useLocation,
+  useMatches,
+  useNavigate,
+  useRouter,
+  type AnyRouter,
+} from "@tanstack/react-router";
 
 import { moveWorkspaceFocus, workspaceAreaProps } from "../lib/workspaceFocus";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
@@ -34,10 +39,11 @@ import { isEditableFocused } from "../lib/editableFocus";
 import { isPreviewFocused } from "../lib/previewFocus";
 import { isTerminalFocused } from "../lib/terminalFocus";
 import { isModelPickerOpen } from "../modelPickerVisibility";
-import { selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
+import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { cn, isMacPlatform } from "../lib/utils";
 import { environmentServerConfigsAtom, primaryServerKeybindingsAtom } from "../state/server";
+import { useClientSettings } from "../hooks/useSettings";
 import {
   PanelAnimationSuppressionProvider,
   usePanelAnimationSettings,
@@ -54,11 +60,7 @@ import { useStableCallback } from "../hooks/useStableCallback";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { startNewThreadFromContext } from "../lib/chatThreadActions";
 import { buildThreadRouteParams } from "../threadRoutes";
-import {
-  filterSidebarV2VisibleThreads,
-  resolveSidebarThreadSection,
-  sortPinnedThreadsForSidebar,
-} from "./Sidebar.logic";
+import { getSidebarPinnedDestinationThreads } from "./Sidebar.logic";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import type { SidebarRouteReveal } from "./sidebar/routeReveal";
 import {
@@ -152,7 +154,7 @@ function isKeybindingCaptureTarget(event: KeyboardEvent) {
 
 function readRoutePanelsOpen(router: AnyRouter) {
   const routeThreadRef = resolveThreadRouteRef(router.state.matches.at(-1)?.params ?? {});
-  if (!routeThreadRef) return { terminalOpen: false, previewOpen: false };
+  if (!routeThreadRef) return { terminalOpen: false, previewOpen: false, rightPanelOpen: false };
   return {
     terminalOpen: selectThreadTerminalUiState(
       useTerminalUiStateStore.getState().terminalUiStateByThreadKey,
@@ -161,6 +163,7 @@ function readRoutePanelsOpen(router: AnyRouter) {
     previewOpen:
       selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, routeThreadRef) ===
       "preview",
+    rightPanelOpen: isRightPanelOpen(routeThreadRef),
   };
 }
 
@@ -179,6 +182,7 @@ export function registerNavigationHistoryCommands(router: AnyRouter): () => void
       },
     },
     {
+      capture: true,
       when: (event) => !isKeybindingCaptureTarget(event),
       context: () => ({
         ...readRoutePanelsOpen(router),
@@ -280,7 +284,8 @@ function registerThreadUndoCommands(
           event,
           appAtomRegistry.get(primaryServerKeybindingsAtom),
           {
-            context: {
+            matchCommand: (candidate) => candidate === "thread.undo",
+            readContext: () => ({
               terminalFocus: isTerminalFocused(),
               previewFocus: isPreviewFocused(),
               ...readRoutePanelsOpen(router),
@@ -289,7 +294,7 @@ function registerThreadUndoCommands(
                 isEditableFocused(event.target) &&
                 !(readSidebarVisible() && threadUndoClaimsShortcut()),
               modelPickerOpen: isModelPickerOpen(),
-            },
+            }),
           },
         );
         if (command !== "thread.undo") {
@@ -372,12 +377,12 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
       }
       if (
         !isSidebarToggleShortcut(event, keybindings, {
-          context: {
+          readContext: () => ({
             terminalFocus: isTerminalFocused(),
             previewFocus: isPreviewFocused(),
             ...readRoutePanelsOpen(router),
             usagePageOpen,
-          },
+          }),
         })
       )
         return;
@@ -408,7 +413,7 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
     <div
       ref={appShellCommandsRef}
       className={cn(
-        "pointer-events-none fixed left-[var(--workspace-controls-left)] top-[var(--workspace-controls-top)] z-50 ml-px flex h-[var(--workspace-topbar-height)] items-center",
+        "pointer-events-none fixed left-[var(--workspace-controls-left)] top-[var(--workspace-controls-top)] z-50 flex h-[var(--workspace-topbar-height)] items-center",
         mobileSidebarSheetMounted && "hidden",
       )}
       data-sidebar-control=""
@@ -416,16 +421,13 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
       {showSidebar ? (
         <SharedTooltipTrigger
           render={
-            <SidebarTrigger
-              className="pointer-events-auto"
-              aria-label={gt("Toggle main sidebar")}
-            />
+            <SidebarTrigger className="pointer-events-auto" aria-label={gt`Toggle main sidebar`} />
           }
           label={
             <>
               {shortcutLabel
-                ? gt("Toggle main sidebar ({shortcut})", { shortcut: shortcutLabel })
-                : gt("Toggle main sidebar")}
+                ? gt`Toggle main sidebar (${{ shortcut: shortcutLabel }})`
+                : gt`Toggle main sidebar`}
             </>
           }
           side="bottom"
@@ -456,19 +458,10 @@ function SettingsControllerNavigation() {
         const index = threadPinnedIndexFromCommand(action);
         if (index === null) return;
         const configs = appAtomRegistry.get(environmentServerConfigsAtom);
-        const now = new Date().toISOString();
-        const pinned = sortPinnedThreadsForSidebar(
-          filterSidebarV2VisibleThreads(readThreadShells(), null).filter((thread) => {
-            const capabilities = configs.get(thread.environmentId)?.environment.capabilities;
-            return (
-              resolveSidebarThreadSection({
-                snoozed: capabilities?.threadSnooze === true && effectiveSnoozed(thread, { now }),
-                settled:
-                  capabilities?.threadSettlement === true && thread.settledOverride === "settled",
-                pinned: thread.pinnedAt != null,
-              }) === "pinned"
-            );
-          }),
+        const pinned = getSidebarPinnedDestinationThreads(
+          readThreadShells(),
+          configs,
+          new Date().toISOString(),
         );
         const thread = pinned[index];
         if (thread)
@@ -503,16 +496,22 @@ export function AppSidebarLayout({
   const navigate = useNavigate();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const gt = useGT();
-  const sidebarArea = workspaceAreaProps("sidebar", 0, gt("Threads"));
+  const sidebarArea = workspaceAreaProps("sidebar", 0, gt`Threads`);
   const [sidebarRouteReveal] = useState<SidebarRouteReveal>(() => ({
     observedKey: null,
     pendingKey: null,
   }));
   const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } =
     usePanelAnimationSettings();
-  const pathname = useLocation({ select: (location) => location.pathname });
-  const panelAnimationsSuppressed = usePanelNavigationSuppression(pathname);
+  // The rendered route, not the location: a navigation moves the location one commit before
+  // its route renders, and suppressing from there rendered the outgoing thread once more.
+  const renderedPathname = useMatches({ select: (matches) => matches.at(-1)?.pathname ?? "" });
+  const panelAnimationsSuppressed = usePanelNavigationSuppression(
+    renderedPathname,
+    panelAnimationsActive,
+  );
   const routePanelAnimationsActive = panelAnimationsActive && !panelAnimationsSuppressed;
+  const pathname = useLocation({ select: (location) => location.pathname });
   const isOnSettings = pathname === "/settings" || pathname.startsWith("/settings/");
   const closeAppModal = useCloseAppModal();
   const toggleSettings = useStableCallback(() => {
@@ -529,8 +528,9 @@ export function AppSidebarLayout({
     readWindowFullscreen,
   );
   const macosTrafficLightsVisible = isMacosDesktop && !isWindowFullscreen;
+  const interfaceFontSize = useClientSettings((settings) => settings.fontSizeInterface);
   const sidebarMinimumWidth =
-    resolveThreadSidebarMinimumWidth(0) +
+    resolveThreadSidebarMinimumWidth(0, interfaceFontSize) +
     (macosTrafficLightsVisible ? MACOS_TRAFFIC_LIGHTS_SIDEBAR_EXTRA_WIDTH : 0);
   const sidebarMaximumWidth = resolveThreadSidebarMaximumWidth(viewportWidth, sidebarMinimumWidth);
   const resetSidebarWidth = () => {
@@ -597,7 +597,7 @@ export function AppSidebarLayout({
             data-app-sidebar=""
             {...sidebarArea}
             role="navigation"
-            aria-label={gt("Threads")}
+            aria-label={gt`Threads`}
             resizable={{
               collapseOnResize: true,
               maxWidth: sidebarMaximumWidth,

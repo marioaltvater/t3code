@@ -14,7 +14,7 @@ export function AttachmentRemoveButton({
   onRemove: () => void;
 }) {
   const gt = useGT();
-  const label = gt("Remove {name}", { name });
+  const label = gt`Remove ${{ name: name }}`;
   return (
     <Button
       variant="attachment-remove"

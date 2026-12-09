@@ -99,6 +99,7 @@ function fixture(rows: TestRow[]) {
   };
   const parent = {
     children: rows,
+    style: { paddingBottom: "" },
     closest: () => null,
     visible: true,
     getClientRects: () => (parent.visible ? [{}] : []),

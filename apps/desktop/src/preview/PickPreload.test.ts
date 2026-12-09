@@ -97,6 +97,15 @@ it("pins blank content despite pointer jitter, without requiring DOM hit testing
   expect((await captured()).regions[0]?.rect).toEqual({ x: 20, y: 25, width: 1, height: 1 });
 });
 
+it("starts on pages that require Trusted Types", () => {
+  using _innerHTML = vi.spyOn(Element.prototype, "innerHTML", "set").mockImplementation(() => {
+    throw new TypeError("This document requires 'TrustedHTML' assignment.");
+  });
+  const shadowRoot = startAnnotation();
+
+  expect(shadowRoot.querySelector("div + span")).not.toBeNull();
+});
+
 it("keeps a reverse drag a rectangle even over an element and clamps it at the edge", async () => {
   const fire = gesture();
   fire("pointerdown");
@@ -162,10 +171,65 @@ it("keeps only the well-typed fields of what the page reports about an element",
   });
 });
 
-it("drops a straddling surrogate pair when falling back to outerHTML preview", async () => {
-  pageElementContext.mockRejectedValueOnce(new Error("page lookup failed"));
+it("records an opened file's markup without its asset token when element context is unavailable", async () => {
+  const token = `eyJ2IjoxfQ.${"c2ln-_".repeat(7)}0`;
+  using _restore = { [Symbol.dispose]: () => history.replaceState(null, "", "/") };
+  history.replaceState(null, "", `/api/assets/${token}/site/index.html`);
+  pageElementContext.mockResolvedValueOnce(null);
+  const card = document.body.appendChild(document.createElement("img"));
+  card.setAttribute("src", `${location.origin}/api/assets/${token}/site/logo.png`);
+  const element = await pickAndAttach(card);
+  expect(element).toMatchObject({
+    htmlPreview: `<img src="${location.origin}/api/assets/site/logo.png">`,
+  });
+});
+
+it("records an opened file's page without its signed asset token", async () => {
+  const token = `eyJ2IjoxfQ.${"c2ln-_".repeat(7)}0`;
+  using _restore = { [Symbol.dispose]: () => history.replaceState(null, "", "/") };
+  history.replaceState(null, "", `/api/assets/${token}/site/index.html`);
+  const asset = (path: string) => `${location.origin}/api/assets/${token}/site/${path}`;
+  const frame = {
+    functionName: "render",
+    fileName: asset("app.js"),
+    lineNumber: 1,
+    columnNumber: 2,
+  };
+  pageElementContext.mockResolvedValueOnce({
+    selector: "#card",
+    htmlPreview: `<img src="${asset("logo.png")}">`,
+    componentName: null,
+    styles: `background-image: url("${asset("bg.png")}");`,
+    stack: [frame],
+  });
   const card = document.body.appendChild(document.createElement("div"));
-  card.textContent = `${"a".repeat(494)}🚀tail`;
-  expect(card.outerHTML.charCodeAt(499)).toBe(0xd83d);
-  expect((await pickAndAttach(card))?.htmlPreview).toBe(card.outerHTML.slice(0, 499));
+  const element = await pickAndAttach(card);
+  const [, annotation] =
+    ipcSend.calls.find(([channel]) => channel === ELEMENT_PICKED_CHANNEL) ?? [];
+  const page = (path: string) => `${location.origin}/api/assets/site/${path}`;
+  const cleanFrame = { ...frame, fileName: page("app.js") };
+  expect((annotation as PreviewAnnotationPayload).pageUrl).toBe(page("index.html"));
+  expect(element).toMatchObject({
+    pageUrl: page("index.html"),
+    htmlPreview: `<img src="${page("logo.png")}">`,
+    styles: `background-image: url("${page("bg.png")}");`,
+    source: cleanFrame,
+    stack: [cleanFrame],
+  });
+});
+
+it("records a picked selector without the asset token CSS.escape wrote into it", async () => {
+  const token = `eyJ2IjoxfQ.${"c2ln-_".repeat(7)}0`;
+  const id = (path: string) => `${location.origin}/api/assets/${path}`;
+  pageElementContext.mockResolvedValueOnce({
+    selector: `#${CSS.escape(id(`${token}/logo.png`))} > [alt="${CSS.escape(`/api/assets/${token}/a`)}"]`,
+    htmlPreview: "",
+    componentName: null,
+    styles: "",
+    stack: [],
+  });
+  const card = document.body.appendChild(document.createElement("div"));
+  expect((await pickAndAttach(card))?.selector).toBe(
+    `#${CSS.escape(id("logo.png"))} > [alt="${CSS.escape("/api/assets/a")}"]`,
+  );
 });

@@ -85,11 +85,9 @@ export function AssistantCitationCommentEditor({
         field={{
           ref: textareaRef,
           value: comment,
-          "aria-label": gt("Comment on selected text"),
-          "aria-description": gt(
-            "Enter to save the citation comment; Command/Ctrl+Enter to save and send; Shift+Enter for a new line.",
-          ),
-          placeholder: gt("Add an optional comment..."),
+          "aria-label": gt`Comment on selected text`,
+          "aria-description": gt`Enter to save the citation comment; Command/Ctrl+Enter to save and send; Shift+Enter for a new line.`,
+          placeholder: gt`Add an optional comment...`,
           onChange: (event) => updateComment(event.currentTarget.value),
         }}
         maximumCommentLength={ASSISTANT_CITATION_MAX_COMMENT_LENGTH}
