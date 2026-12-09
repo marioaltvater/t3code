@@ -475,8 +475,21 @@ describe("PreviewView", () => {
     const marker = page
       .getByRole("dialog", { name: "Browser annotation" })
       .element().previousElementSibling!;
+    if (!(marker instanceof HTMLElement)) throw new Error("Annotation target marker missing");
     await expect.element(marker).toBeVisible();
     expect(mocks.addPreviewAnnotation).not.toHaveBeenCalled();
+  });
+
+  it("keeps the preview usable when its snapshot disappears during annotation review", async () => {
+    setup();
+    mocks.pickElement.mockResolvedValueOnce({ annotation: annotation("snapshot-removed") });
+    await using screen = await render(view());
+    await userEvent.click(page.getByRole("button", { name: "Annotate preview" }));
+    await expect.element(page.getByRole("dialog", { name: "Browser annotation" })).toBeVisible();
+    mocks.showEmptyState = true;
+    mocks.idleDesktopOverlay = true;
+    await screen.rerender(view());
+    await expect.element(page.getByPlaceholder("Search or enter URL")).toHaveValue("");
   });
 
   it("reviews a captured target before attaching to its thread and waits for an explicit send", async () => {

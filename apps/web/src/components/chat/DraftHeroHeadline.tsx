@@ -234,6 +234,9 @@ export function DraftHeroHeadline({
             <ComboboxTrigger
               render={<InlineButton tone="picker" />}
               data-draft-project-trigger=""
+              aria-label={
+                isScratchDraft ? gt`No project` : (resolvedProjectTitle ?? gt`Choose a project`)
+              }
               className="pointer-events-auto min-w-0 max-w-full align-baseline"
             />
           }

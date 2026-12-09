@@ -74,5 +74,7 @@ it("starting without a project moves focus to the newly mounted No project trigg
   await expect
     .element(page.getByRole("heading", { name: "What should we work on?" }))
     .toBeVisible();
-  await expect.element(page.getByRole("button", { name: "No project", exact: true })).toHaveFocus();
+  const trigger = document.querySelector<HTMLElement>("[data-draft-project-trigger]");
+  await expect.element(trigger).toHaveAccessibleName("No project");
+  await expect.element(trigger).toHaveFocus();
 });

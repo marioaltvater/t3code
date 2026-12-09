@@ -979,6 +979,7 @@ export function PreviewView({
   const desktopSlotShown = Boolean(
     runtimeTabId && snapshot && !isServerTab && !showEmptyState && previewBridge,
   );
+  const annotationPageOrigin = review ? URL.parse(url)?.origin : undefined;
   const pageOverlays = (
     <>
       {pickActive && review && runtimeTabId ? (
@@ -986,8 +987,9 @@ export function PreviewView({
           key={review.annotation.id}
           review={review}
           sourceChanged={
-            withoutPreviewAssetToken(review.annotation.pageUrl, new URL(url).origin) !==
-            withoutPreviewAssetToken(url, new URL(url).origin)
+            annotationPageOrigin === undefined ||
+            withoutPreviewAssetToken(review.annotation.pageUrl, annotationPageOrigin) !==
+              withoutPreviewAssetToken(url, annotationPageOrigin)
           }
           threadRef={threadRef}
           tabId={runtimeTabId}
