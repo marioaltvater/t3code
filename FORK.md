@@ -7,8 +7,8 @@ used inside the desktop app.
 
 ## Develop locally
 
-Use Node **26.13.1** (`.node-version` / `.nvmrc`) and pnpm **12.14.0** (pinned in
-`package.json`). With nvm installed:
+Use the Node version in `.node-version` / `.nvmrc` and the pnpm version in
+`package.json`. With nvm installed:
 
 ```sh
 git clone https://github.com/marioaltvater/t3code.git
