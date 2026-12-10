@@ -23,7 +23,11 @@ import * as DesktopLinuxUrlHandler from "./DesktopLinuxUrlHandler.ts";
 
 interface RecordedRegistration {
   readonly directories: string[];
-  readonly files: Array<{ readonly path: string; readonly content: string }>;
+  readonly files: Array<{
+    readonly path: string;
+    readonly content: string;
+    readonly mode?: number | undefined;
+  }>;
   readonly commands: Array<{ readonly command: string; readonly args: ReadonlyArray<string> }>;
   readonly copies: Array<{ readonly source: string; readonly destination: string }>;
   readonly icons: Array<{ readonly path: string; readonly bytes: ReadonlyArray<number> }>;
@@ -141,11 +145,11 @@ const layerHandler = (
             Effect.sync(() => {
               recorded.directories.push(path);
             }),
-          writeFileString: (path, content) =>
+          writeFileString: (path, content, options) =>
             input.writeError
               ? Effect.fail(input.writeError)
               : Effect.sync(() => {
-                  recorded.files.push({ path, content });
+                  recorded.files.push({ path, content, mode: options?.mode });
                 }),
         }),
         Layer.succeed(
@@ -336,6 +340,29 @@ describe("DesktopLinuxUrlHandler", () => {
       assert.equal(recorded.files[0]?.content, CURRENT_HANDLER);
       assert.deepEqual(recorded.renames, [{ from: recorded.files[0]?.path, to: HANDLER_PATH }]);
       assert.include(recorded.files[1]?.content, `Exec=${HANDLER_PATH} %U`);
+    });
+  });
+
+  it.effect("refreshes the AppImage helper while keeping the explicit launcher registered", () => {
+    const recorded = emptyRecording();
+    const launcher = "/home/alice/.local/share/com.marioaltvater.T3Code/launch-personal";
+
+    return Effect.gen(function* () {
+      yield* runRegister(recorded, {
+        environment: { desktopLauncherPath: Option.some(launcher) },
+        existingHandler: CURRENT_HANDLER.replace(`pid=${process.pid}`, "pid=0"),
+        existingEntry: DesktopLinuxUrlHandler.renderUrlHandlerDesktopEntry({
+          displayName: "T3 Code (Alpha)",
+          execTarget: launcher,
+          scheme: "t3code-personal",
+          iconPath: "/home/alice/.local/share/icons/com.marioaltvater.T3Code.desktop.png",
+        }),
+      });
+
+      assert.deepEqual(recorded.files, [
+        { path: HANDLER_PATH + "." + process.pid + ".tmp", content: CURRENT_HANDLER, mode: 0o700 },
+      ]);
+      assert.deepEqual(recorded.renames, [{ from: recorded.files[0]?.path, to: HANDLER_PATH }]);
     });
   });
 

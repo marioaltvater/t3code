@@ -116,6 +116,21 @@ export const appImageUrlHandlerPath = (
 
 const shellWord = (value: string) => `'${value.replaceAll("'", `'"'"'`)}'`;
 
+const appImageHandlerHeader =
+  "# Written by T3 Code: opens links in the AppImage without mounting it again.";
+
+const coldAppImageLaunch = [
+  "if ! grep -q '^NoNewPrivs:[[:space:]]*1' /proc/self/status 2>/dev/null; then",
+  '  exec "$app" "$@"',
+  "fi",
+  "tmp=$(mktemp -d) || exit 1",
+  'TMPDIR="$tmp" APPIMAGE_EXTRACT_AND_RUN=1 "$app" "$@"',
+  "status=$?",
+  'rm -rf "$tmp"',
+  'exit "$status"',
+  "",
+];
+
 // The AppImage runtime mounts through setuid fusermount, which no_new_privs callers cannot run.
 // A running app's own mount needs no new one; a cold start extracts instead. /tmp paths outlive
 // the app and anyone can recreate them: reach the mount through /proc/<pid>/root, which stops
@@ -127,7 +142,7 @@ export function renderAppImageUrlHandler(input: {
 }): string {
   return [
     "#!/bin/sh",
-    "# Written by T3 Code: opens links in the AppImage without mounting it again.",
+    appImageHandlerHeader,
     `app=${shellWord(input.appImagePath)}`,
     `exe=${shellWord(input.executablePath)}`,
     `pid=${input.pid}`,
@@ -138,15 +153,35 @@ export function renderAppImageUrlHandler(input: {
     // 126/127: the app exited before AppRun started, so launch it instead.
     '  [ "$status" -eq 126 ] || [ "$status" -eq 127 ] || exit "$status"',
     "fi",
-    "if ! grep -q '^NoNewPrivs:[[:space:]]*1' /proc/self/status 2>/dev/null; then",
-    '  exec "$app" "$@"',
+    ...coldAppImageLaunch,
+  ].join("\n");
+}
+
+/** @public */
+export function renderPersonalAppImageLauncher(input: {
+  readonly appImagePath: string;
+  readonly launcherPath: string;
+  readonly helperPath: string;
+  readonly enableLocalCodexUsage: boolean;
+}): string {
+  const app = `app=${shellWord(input.appImagePath)}`;
+  return [
+    "#!/bin/sh",
+    app,
+    ...(input.enableLocalCodexUsage
+      ? [
+          "export T3CODE_LOCAL_CODEX_USAGE=true",
+          `export T3CODE_DESKTOP_LAUNCHER_PATH=${shellWord(input.launcherPath)}`,
+        ]
+      : ["unset T3CODE_LOCAL_CODEX_USAGE T3CODE_DESKTOP_LAUNCHER_PATH"]),
+    `helper=${shellWord(input.helperPath)}`,
+    'if [ -f "$helper" ] && [ -O "$helper" ] && [ ! -L "$helper" ] && [ ! "$helper" -ef "$0" ] &&',
+    '   [ "$(stat -c %a -- "$helper" 2>/dev/null)" = 700 ] &&',
+    `   grep -Fxq -- ${shellWord(appImageHandlerHeader)} "$helper" &&`,
+    `   grep -Fxq -- ${shellWord(app)} "$helper"; then`,
+    '  exec "$helper" "$@"',
     "fi",
-    "tmp=$(mktemp -d) || exit 1",
-    'TMPDIR="$tmp" APPIMAGE_EXTRACT_AND_RUN=1 "$app" "$@"',
-    "status=$?",
-    'rm -rf "$tmp"',
-    'exit "$status"',
-    "",
+    ...coldAppImageLaunch,
   ].join("\n");
 }
 
@@ -214,11 +249,11 @@ export const make = Effect.gen(function* () {
     // Distribution packages that run on a shared Electron set
     // T3CODE_DESKTOP_LAUNCHER_PATH, because process.execPath is that Electron.
     // Inside the mounted AppImage, process.execPath points at a transient
-    // /tmp/.mount_* path — the handler must reach the AppImage itself.
+    // /tmp/.mount_* path. An explicit launcher may delegate to this instance's handler.
     const launcherPath = Option.getOrUndefined(environment.desktopLauncherPath);
     const appImagePath = Option.getOrUndefined(environment.appImagePath);
     let execTarget = launcherPath ?? process.execPath;
-    if (launcherPath === undefined && appImagePath !== undefined) {
+    if (appImagePath !== undefined) {
       const script = renderAppImageUrlHandler({
         appImagePath,
         executablePath: process.execPath,
@@ -233,10 +268,12 @@ export const make = Effect.gen(function* () {
         });
         // A link opened now must not read a half-written script.
         const staging = `${appImageHandlerPath}.${process.pid}.tmp`;
-        yield* fileSystem.writeFileString(staging, script, { mode: 0o755 });
+        yield* fileSystem.writeFileString(staging, script, {
+          mode: launcherPath === undefined ? 0o755 : 0o700,
+        });
         yield* fileSystem.rename(staging, appImageHandlerPath);
       }
-      execTarget = appImageHandlerPath;
+      execTarget = launcherPath ?? appImageHandlerPath;
     }
     const content = renderUrlHandlerDesktopEntry({
       displayName: environment.displayName,
