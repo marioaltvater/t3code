@@ -929,7 +929,13 @@ function sameUsageLimitSourcesIgnoringCheckedAt(
   previous: ReadonlyArray<UsageLimitSourceSnapshot>,
   next: ReadonlyArray<UsageLimitSourceSnapshot>,
 ): boolean {
-  return sameJsonValue(previous, next, true);
+  // Compact stamps only carry source and account times. Credit checks expire independently.
+  return (
+    next.every(
+      (source, index) =>
+        source.openCodex?.credits?.checkedAt === previous[index]?.openCodex?.credits?.checkedAt,
+    ) && sameJsonValue(previous, next, true)
+  );
 }
 
 const PROVIDER_CHECKED_AT_ONLY_KEYS = new Set(["usageLimits", "versionAdvisory"]);

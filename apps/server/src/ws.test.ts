@@ -3180,7 +3180,7 @@ it.effect.each([
       yield* ack;
 
       // 4. A real hub balance change still delivers usageLimitSourcesUpdated.
-      yield* PubSub.publish(sourceChanges, [
+      const changedSources: UsageLimitSourceSnapshot[] = [
         {
           ...initialSource,
           checkedAt: "2026-10-25T00:10:00.000Z",
@@ -3203,7 +3203,8 @@ it.effect.each([
             credits: { availableCount: 3, expiresAt: [], checkedAt: initialSource.checkedAt },
           },
         },
-      ]);
+      ];
+      yield* PubSub.publish(sourceChanges, changedSources);
       const realSourceUpdate = yield* Queue.take(responses);
       if (realSourceUpdate.type !== "usageLimitSourcesUpdated") {
         return yield* Effect.die("Missing changed usage sources");
@@ -3220,6 +3221,25 @@ it.effect.each([
             ]
           : [[hubId, undefined]],
       );
+
+      if (personal) {
+        yield* ack;
+        const checkedAt = "2026-10-25T00:15:00.000Z";
+        const refreshed = {
+          ...changedSources[1]!,
+          checkedAt,
+          openCodex: {
+            ...localSource.openCodex!,
+            credits: { availableCount: 3, expiresAt: [], checkedAt },
+          },
+        };
+        yield* PubSub.publish(sourceChanges, [changedSources[0]!, refreshed]);
+        const renewal = yield* Queue.take(responses);
+        assert.equal(renewal.type, "usageLimitSourcesUpdated");
+        if (renewal.type === "usageLimitSourcesUpdated") {
+          assert.deepEqual(renewal.payload.sources[1], refreshed);
+        }
+      }
 
       yield* server.write(0, { _tag: "Interrupt", requestId, interruptors: [] });
     }).pipe(
