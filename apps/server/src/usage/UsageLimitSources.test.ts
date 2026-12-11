@@ -32,8 +32,8 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { HttpClient, HttpClientResponse } from "effect/http";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import * as NodeURL from "node:url";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -41,40 +41,66 @@ import * as UsageLimitSources from "./UsageLimitSources.ts";
 
 const encodeConfigEvent = Schema.encodeSync(ServerConfigStreamEvent);
 
-it.live("publishes only sanitized CLI readings and clears them on a failed refresh", () =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const directory = yield* fs.makeTempDirectoryScoped();
-    const now = DateTime.toEpochMillis(yield* DateTime.now);
-    const state = `${directory}/usage-state.json`;
-    const fixture = NodeURL.fileURLToPath(new URL("./codexCliUsageFixture.mjs", import.meta.url));
-    const realSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const spawner = ChildProcessSpawner.make((command) => {
-      expect(command).toMatchObject({ _tag: "StandardCommand", command: "codex" });
-      return realSpawner.spawn(
-        ChildProcess.make(process.execPath, [fixture], {
-          env: { CODEX_HOME: directory },
-          extendEnv: true,
-        }),
+it.live(
+  "isolates personal OpenCodex readings, rejects unsafe snapshots and never probes the CLI",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const home = yield* fs.makeTempDirectoryScoped();
+      const directory = `${home}/.local/state/t3-opencodex`;
+      yield* fs.makeDirectory(directory, { recursive: true, mode: 0o700 });
+      const path = `${directory}/limits.json`;
+      const checkedAt = DateTime.formatIso(yield* DateTime.now);
+      const row = {
+        kind: "weekly",
+        observedAt: checkedAt,
+        usedPercent: 22,
+        email: "private-fixture",
+      };
+      const input = {
+        version: 1,
+        checkedAt,
+        openai: {
+          windows: [row],
+          credits: { checkedAt, availableCount: 2, expiresAt: [], id: "private-fixture" },
+        },
+        anthropic: {
+          windows: [
+            { ...row, kind: "session", usedPercent: 0 },
+            { ...row, usedPercent: 41 },
+          ],
+        },
+      };
+      yield* fs.writeFileString(path, JSON.stringify(input), { mode: 0o600 });
+      const make = UsageLimitSources.make.pipe(
+        Effect.provideService(HostProcess.HomeDirectory, home),
       );
-    });
-    yield* fs.writeFileString(state, JSON.stringify({ mode: "fresh", now }));
-    yield* Effect.gen(function* () {
-      const sources = yield* UsageLimitSources.make;
+      const legacy = yield* make.pipe(
+        Effect.provide(
+          ConfigProvider.layer(
+            ConfigProvider.fromEnv({ env: { T3CODE_LOCAL_CODEX_USAGE: "true" } }),
+          ),
+        ),
+      );
+      yield* legacy.refresh;
+      expect(yield* legacy.current).toEqual([]);
+      const sources = yield* make;
       yield* sources.refresh;
       const snapshots = yield* sources.current;
       expect(snapshots).toMatchObject([
         {
-          kind: "codexCli",
-          label: "Local Codex CLI account",
+          kind: "openCodex",
           accounts: [],
-          codexCli: {
-            bankedCredits: 2,
-            windows: [
-              { kind: "session", usedPercent: 20 },
-              { kind: "weekly", usedPercent: 0 },
-            ],
+          openCodex: {
+            provider: "openai",
+            credits: { availableCount: 2 },
+            windows: [{ usedPercent: 22 }],
           },
+        },
+        {
+          kind: "openCodex",
+          accounts: [],
+          openCodex: { provider: "anthropic", windows: [{ usedPercent: 0 }, { usedPercent: 41 }] },
         },
       ]);
       const encoded = encodeConfigEvent({
@@ -83,52 +109,59 @@ it.live("publishes only sanitized CLI readings and clears them on a failed refre
         payload: { sources: snapshots },
       });
       expect(JSON.stringify(encoded)).not.toContain("private-fixture");
-      const source = snapshots[0]!;
       expect(
-        UsageLimitSources.hubPoolResetAt(snapshots, ProviderDriverKind.make("codex"), null, now),
+        UsageLimitSources.hubPoolResetAt(
+          snapshots,
+          ProviderDriverKind.make("codex"),
+          null,
+          Date.parse(checkedAt),
+        ),
       ).toBeNull();
       expect(
         yield* sources
           .consumeResetCredit({
-            sourceId: source.id,
+            sourceId: snapshots[0]!.id,
             accountId: "local",
-            creditId: "private-fixture-credit",
+            creditId: "private-fixture",
           })
           .pipe(Effect.result),
       ).toMatchObject({ _tag: "Failure" });
-      yield* fs.writeFileString(state, JSON.stringify({ mode: "failure", now }));
-      yield* sources.refresh;
-      const failed = (yield* sources.current)[0];
-      expect(failed?.codexCli).toEqual({ unavailable: "probeFailed", windows: [] });
-      expect(JSON.stringify(failed)).not.toContain("private fixture");
-      const calls = (yield* fs.readFileString(`${directory}/usage-calls.jsonl`))
-        .trim()
-        .split("\n")
-        .map((line) => JSON.parse(line));
-      expect(new Set(calls)).toEqual(
-        new Set(["initialize", "initialized", "account/rateLimits/read"]),
+      yield* fs.writeFileString(
+        path,
+        JSON.stringify({ ...input, openai: { windows: [{ ...row, usedPercent: 101 }] } }),
       );
-    }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
-  }).pipe(
-    Effect.provide([
-      ConfigProvider.layer(ConfigProvider.fromEnv({ env: { T3CODE_LOCAL_CODEX_USAGE: "true" } })),
-      Layer.succeed(SecretResolver.SecretResolver, {
-        label: (provider) => Effect.succeed(provider),
-        read: (references) => Effect.succeed(references.map(() => undefined)),
-        invalidate: () => Effect.void,
-      }),
-      ServerSettings.layerTest({}),
-      Layer.mock(BackgroundPolicy.BackgroundPolicy)({
-        shouldRunScopeWork: () => Effect.succeed(false),
-      }),
-      Layer.succeed(
-        HttpClient.HttpClient,
-        HttpClient.make(() => Effect.die("Unexpected network request")),
+      yield* sources.refresh;
+      expect((yield* sources.current).map((s) => s.openCodex?.windows.length)).toEqual([0, 2]);
+      yield* fs.chmod(path, 0o644);
+      yield* sources.refresh;
+      expect((yield* sources.current).map((s) => s.openCodex?.unavailable)).toEqual([true, true]);
+      yield* fs.remove(path);
+      yield* sources.refresh;
+      expect((yield* sources.current).every((s) => s.openCodex?.unavailable)).toBe(true);
+    }).pipe(
+      Effect.provideService(
+        ChildProcessSpawner.ChildProcessSpawner,
+        ChildProcessSpawner.make(() => Effect.die("Unexpected CLI call")),
       ),
-      NodeServices.layer,
-      NodeCrypto.layer,
-    ]),
-  ),
+      Effect.provide([
+        ConfigProvider.layer(ConfigProvider.fromEnv({ env: { T3CODE_OPENCODEX_USAGE: "true" } })),
+        Layer.succeed(SecretResolver.SecretResolver, {
+          label: (provider) => Effect.succeed(provider),
+          read: (references) => Effect.succeed(references.map(() => undefined)),
+          invalidate: () => Effect.void,
+        }),
+        ServerSettings.layerTest({}),
+        Layer.mock(BackgroundPolicy.BackgroundPolicy)({
+          shouldRunScopeWork: () => Effect.succeed(false),
+        }),
+        Layer.succeed(
+          HttpClient.HttpClient,
+          HttpClient.make(() => Effect.die("Unexpected network request")),
+        ),
+        NodeServices.layer,
+        NodeCrypto.layer,
+      ]),
+    ),
 );
 
 it.effect("keeps malformed source URLs encodable for config subscribers", () =>

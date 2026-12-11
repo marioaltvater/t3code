@@ -5898,9 +5898,16 @@
   ],
   "c0866aaf188ceac1": [["hour"], " i dag"],
   "0104ebdbc1ec7df1": [["hour"], " i går"],
-  "cc5bb7e7694cb2e1": "Could not read local Codex CLI usage.",
+  "d0dc9743595c7b5d": "5 timmar",
+  "b3f11f03195b5d6b": "Veckovis",
+  "65928c71fa34c3e8": "OpenCodex är inte tillgängligt.",
   "3b5f582e3e25a848": "Stale reading. Refresh to check current usage.",
   "7f885e0e9626b3d2": "Inga gränser rapporterades.",
+  "19664df1b3a6ccd9": ["Förfaller ", ["time"]],
+  "b7d2b3e87fd73e81": [["remaining"], " % kvar"],
+  "b00acc791a8e0a29": "Före takten",
+  "e9a32d3bc6c4b17d": "Under takten",
+  "552e139c0166cffe": "I takt",
   "6b8d559d76312da4": [
     [
       "count",
@@ -10673,9 +10680,6 @@
   "4cfac1a091aae90a": "Allt klart",
   "89ff0ce41685e2e8": ["Fäll ihop uppgifter, ", ["done"], " av ", ["total"], " slutförda"],
   "fded5ecafb4a8e2c": ["Fäll ut uppgifter, ", ["done"], " av ", ["total"], " slutförda"],
-  "b00acc791a8e0a29": "Före takten",
-  "552e139c0166cffe": "I takt",
-  "e9a32d3bc6c4b17d": "Under takten",
   "0424f7ef1bbd30f8": "Gränser",
   "4dd4656ecbf1e048": "Konfigurera",
   "f70dcd91536eb023": "Kontextfönster",
@@ -22077,7 +22081,6 @@
     " % av fönstret kvar"
   ],
   "6977df3fb154ad9c": [["remaining"], " % kvar · ", ["timeLeft"], " % av fönstret kvar"],
-  "b7d2b3e87fd73e81": [["remaining"], " % kvar"],
   "8916271b7399914a": ["Återställs ", ["resetsAt"], " · ", ["resetsIn"]],
   "655e5ff47f47156c": ["Återställs ", ["resetsAt"]],
   "c517732cc9303a51": "Använder…",
@@ -22119,7 +22122,6 @@
       "v": "v"
     }
   ],
-  "e185ebc571e13e3e": "Local Codex CLI account",
   "8bd6f07136317c8f": "Ingen leverantör i de valda miljöerna rapporterar abonnemangsgränser.",
   "87f5d0c61b335f38": "Visa användning i ChatGPT med ditt anslutna konto.",
   "d57eef71f53204b9": "Kostnad",

@@ -5825,9 +5825,16 @@
   ],
   "c0866aaf188ceac1": [["hour"], " today"],
   "0104ebdbc1ec7df1": [["hour"], " yesterday"],
-  "cc5bb7e7694cb2e1": "Could not read local Codex CLI usage.",
+  "d0dc9743595c7b5d": "5-hour",
+  "b3f11f03195b5d6b": "Weekly",
+  "65928c71fa34c3e8": "OpenCodex unavailable.",
   "3b5f582e3e25a848": "Stale reading. Refresh to check current usage.",
   "7f885e0e9626b3d2": "No limits reported.",
+  "19664df1b3a6ccd9": ["Expires ", ["time"]],
+  "b7d2b3e87fd73e81": [["remaining"], "% left"],
+  "b00acc791a8e0a29": "Ahead of pace",
+  "e9a32d3bc6c4b17d": "Under pace",
+  "552e139c0166cffe": "On pace",
   "6b8d559d76312da4": [
     [
       "count",
@@ -10551,9 +10558,6 @@
   "4cfac1a091aae90a": "All done",
   "89ff0ce41685e2e8": ["Collapse tasks, ", ["done"], " of ", ["total"], " completed"],
   "fded5ecafb4a8e2c": ["Expand tasks, ", ["done"], " of ", ["total"], " completed"],
-  "b00acc791a8e0a29": "Ahead of pace",
-  "552e139c0166cffe": "On pace",
-  "e9a32d3bc6c4b17d": "Under pace",
   "0424f7ef1bbd30f8": "Limits",
   "4dd4656ecbf1e048": "Set up",
   "f70dcd91536eb023": "Context window",
@@ -21925,7 +21929,6 @@
     "% of the window left"
   ],
   "6977df3fb154ad9c": [["remaining"], "% left · ", ["timeLeft"], "% of the window left"],
-  "b7d2b3e87fd73e81": [["remaining"], "% left"],
   "8916271b7399914a": ["Resets ", ["resetsAt"], " · ", ["resetsIn"]],
   "655e5ff47f47156c": ["Resets ", ["resetsAt"]],
   "c517732cc9303a51": "Using…",
@@ -21967,7 +21970,6 @@
       "v": "v"
     }
   ],
-  "e185ebc571e13e3e": "Local Codex CLI account",
   "8bd6f07136317c8f": "No provider on the selected environments reports subscription limits.",
   "87f5d0c61b335f38": "View usage in ChatGPT with your connected account.",
   "d57eef71f53204b9": "Cost",

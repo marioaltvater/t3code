@@ -2944,14 +2944,15 @@ it.effect.each([
       };
 
       const localSource: UsageLimitSourceSnapshot = {
-        id: UsageLimitSourceId.make("local-codex-cli"),
-        kind: "codexCli",
-        label: "Local Codex CLI account",
+        id: UsageLimitSourceId.make("opencodex-openai"),
+        kind: "openCodex",
+        label: "OpenCodex · OpenAI",
         checkedAt: initialSource.checkedAt,
         accounts: [],
-        codexCli: {
-          bankedCredits: 2,
-          windows: [{ id: "weekly", kind: "weekly", label: "Weekly", usedPercent: 20 }],
+        openCodex: {
+          provider: "openai",
+          credits: { availableCount: 2, expiresAt: [], checkedAt: initialSource.checkedAt },
+          windows: [{ kind: "weekly", observedAt: initialSource.checkedAt, usedPercent: 20 }],
         },
       };
       const providerChanges = yield* Queue.unbounded<ReadonlyArray<ServerProvider>>();
@@ -3197,7 +3198,10 @@ it.effect.each([
         {
           ...localSource,
           checkedAt: "2026-10-25T00:10:00.000Z",
-          codexCli: { ...localSource.codexCli!, bankedCredits: 3 },
+          openCodex: {
+            ...localSource.openCodex!,
+            credits: { availableCount: 3, expiresAt: [], checkedAt: initialSource.checkedAt },
+          },
         },
       ]);
       const realSourceUpdate = yield* Queue.take(responses);
@@ -3207,7 +3211,7 @@ it.effect.each([
       assert.deepEqual(
         realSourceUpdate.payload.sources.map((source) => [
           source.id,
-          source.codexCli?.bankedCredits,
+          source.openCodex?.credits?.availableCount,
         ]),
         personal
           ? [

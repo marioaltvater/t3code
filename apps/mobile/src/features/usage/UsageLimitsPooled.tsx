@@ -8,20 +8,19 @@ import {
   collectHttpQuotaSources,
   collectLimitAccounts,
   collectLimitPools,
-  collectLocalCodexUsage,
+  collectOpenCodexUsage,
   displayLimitWindows,
-  localCodexUsageIsStale,
   paceRemainingPercent,
   remainingPercent,
   type LimitAccount,
   type LimitPoolWindow,
 } from "@t3tools/shared/usageLimits";
 import {
-  bankedResetCreditsLabel,
   collectExternalUsageLinks,
   collectLimitNotices,
   cursorUsageWindowDetails,
-  localCodexUsageNotice,
+  presentOpenCodexUsage,
+  openCodexWindowSummary,
 } from "@t3tools/shared/usageLimitsCopy";
 import { msg, T, useGT, useLocale, useMessages, Var, plural, part } from "gt-react-native";
 import { Fragment, type ReactNode, use, useId, useState } from "react";
@@ -447,12 +446,12 @@ function PoolWindowCard({
   );
 }
 
-function LocalCodexUsageCard({
+function OpenCodexUsageCard({
   source,
   now: clientNow,
   showEnvironment,
 }: {
-  readonly source: ReturnType<typeof collectLocalCodexUsage>[number];
+  readonly source: ReturnType<typeof collectOpenCodexUsage>[number];
   readonly now: number;
   readonly showEnvironment: boolean;
 }) {
@@ -460,43 +459,31 @@ function LocalCodexUsageCard({
   const m = useMessages();
   const locale = useLocale();
   const now = toServerClock(source.environmentId, clientNow);
-  const notice = localCodexUsageNotice(source, now, m);
-  const stale = localCodexUsageIsStale(source, now);
-  const checkedAt = new Date(source.checkedAt).toLocaleString(locale, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+  const formatTime = (iso: string) =>
+    new Date(iso).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
+  const reading = presentOpenCodexUsage(source, now, formatTime, m);
   return (
     <View className="gap-2 rounded-[24px] bg-grouped-card p-4">
       <Text className="text-base font-t3-medium text-foreground">
-        {gt`Local Codex CLI account`}
+        {reading.title}
         {showEnvironment ? ` · ${source.environmentLabel}` : null}
       </Text>
       <Text className="text-xs text-foreground-muted">
-        {gt`Read-only`}
-        {" · "}
-        {gt`Checked ${{ time: checkedAt }}`}
+        {gt`Checked ${{ time: formatTime(source.checkedAt) }}`}
       </Text>
-      {notice ? (
+      {reading.notice ? (
         <Text accessibilityLiveRegion="polite" className="text-sm text-foreground-muted">
-          {notice}
+          {reading.notice}
         </Text>
       ) : null}
-      {source.windows.map((window) => {
-        const reset = stale ? null : resetLabels(window, now, m);
-        return (
-          <View key={window.id} className="flex-row justify-between gap-3">
-            <Text className="shrink text-sm text-foreground-muted">{window.label}</Text>
-            <Text className="text-sm text-foreground-muted">
-              {gt`${{ remaining: remainingPercent(window) }}% left`}
-              {reset ? ` · ${reset.compact}` : ""}
-            </Text>
-          </View>
-        );
-      })}
-      {source.bankedCredits !== undefined ? (
+      {reading.windows.map((window) => (
+        <Text key={window.id} className="text-sm text-foreground-muted">
+          {`${window.label} · ${openCodexWindowSummary(window, now, formatTime, m)}`}
+        </Text>
+      ))}
+      {reading.credits ? (
         <Text className="text-xs text-foreground-muted">
-          {bankedResetCreditsLabel(source.bankedCredits, m)}
+          {[reading.credits, reading.expiry].filter(Boolean).join(" · ")}
         </Text>
       ) : null}
     </View>
@@ -524,7 +511,7 @@ export function UsageLimitsSection({
       : new Map([...presentations].filter(([id]) => selectedEnvironmentIds.has(id)));
   const pools = collectLimitPools(collectLimitAccounts(selected), now);
   const quotaSources = collectHttpQuotaSources(selected);
-  const localCodex = collectLocalCodexUsage(selected);
+  const openCodex = collectOpenCodexUsage(selected);
   const m = useMessages();
   const notices = collectLimitNotices(selected, m);
   const externalLinks = collectExternalUsageLinks(selected, m);
@@ -537,16 +524,16 @@ export function UsageLimitsSection({
       failedLabels.length === 0 &&
       externalLinks.length === 0 &&
       quotaSources.length === 0 &&
-      localCodex.length === 0 ? (
+      openCodex.length === 0 ? (
         <Text className="py-12 text-center text-base text-foreground-muted">
           {selected.size === 0
             ? gt`Select an environment to see limits.`
             : gt`No provider on the selected environments reports subscription limits.`}
         </Text>
       ) : null}
-      {localCodex.map((source) => (
-        <LocalCodexUsageCard
-          key={source.environmentId}
+      {openCodex.map((source) => (
+        <OpenCodexUsageCard
+          key={`${source.environmentId}:${source.provider}`}
           source={source}
           now={now}
           showEnvironment={selected.size > 1}

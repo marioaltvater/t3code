@@ -4396,6 +4396,7 @@
   "b6ce3d3b43671157": "Konto",
   "748868c96e771b99": "Wybierz środowisko, aby zobaczyć limity.",
   "51aa0219340d940c": "Żaden dostawca w wybranych środowiskach nie zgłasza limitów subskrypcji.",
+  "2c6975d322e1d722": ["Checked ", ["time"]],
   "0feee62454e0bc13": [["labels"], " could not refresh limits. Showing the last known values."],
   "0ffc40a6b1b0d648": ["Manage usage at ", ["host"]],
   "b8e877bba55ea3a9": "Koszt",
@@ -11333,9 +11334,12 @@
   ],
   "c0866aaf188ceac1": [["hour"], " dziś"],
   "0104ebdbc1ec7df1": [["hour"], " wczoraj"],
-  "cc5bb7e7694cb2e1": "Could not read local Codex CLI usage.",
+  "d0dc9743595c7b5d": "5 godzin",
+  "b3f11f03195b5d6b": "Tygodniowo",
+  "65928c71fa34c3e8": "OpenCodex jest niedostępny.",
   "3b5f582e3e25a848": "Stale reading. Refresh to check current usage.",
   "7f885e0e9626b3d2": "Brak zgłoszonych limitów.",
+  "19664df1b3a6ccd9": ["Wygasa ", ["time"]],
   "6b8d559d76312da4": [
     [
       "count",
@@ -14630,8 +14634,6 @@
       }
     ]
   ],
-  "064ddb643b3752de": "Local Codex CLI account",
-  "2c6975d322e1d722": ["Checked ", ["time"]],
   "d0fa717d49d42313": "Ukryj adres e-mail konta",
   "9028c87074e02483": "Odkryj adres e-mail konta",
   "15e5138588b1ae1d": [

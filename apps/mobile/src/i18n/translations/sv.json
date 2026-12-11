@@ -4215,6 +4215,7 @@
   "b6ce3d3b43671157": "Konto",
   "748868c96e771b99": "Välj en miljö för att se gränser.",
   "51aa0219340d940c": "Ingen leverantör i de valda miljöerna rapporterar abonnemangsgränser.",
+  "2c6975d322e1d722": ["Checked ", ["time"]],
   "0feee62454e0bc13": [
     ["labels"],
     " kunde inte uppdatera gränserna. Visar de senast kända värdena."
@@ -10454,9 +10455,12 @@
   ],
   "c0866aaf188ceac1": [["hour"], " i dag"],
   "0104ebdbc1ec7df1": [["hour"], " i går"],
-  "cc5bb7e7694cb2e1": "Could not read local Codex CLI usage.",
+  "d0dc9743595c7b5d": "5 timmar",
+  "b3f11f03195b5d6b": "Veckovis",
+  "65928c71fa34c3e8": "OpenCodex är inte tillgängligt.",
   "3b5f582e3e25a848": "Stale reading. Refresh to check current usage.",
   "7f885e0e9626b3d2": "Inga gränser rapporterades.",
+  "19664df1b3a6ccd9": ["Förfaller ", ["time"]],
   "6b8d559d76312da4": [
     [
       "count",
@@ -13419,8 +13423,6 @@
       }
     ]
   ],
-  "064ddb643b3752de": "Local Codex CLI account",
-  "2c6975d322e1d722": ["Checked ", ["time"]],
   "d0fa717d49d42313": "Dölj kontots e-postadress",
   "9028c87074e02483": "Visa kontots e-postadress",
   "15e5138588b1ae1d": [

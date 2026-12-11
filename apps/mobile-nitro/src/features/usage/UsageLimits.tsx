@@ -1,10 +1,11 @@
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
-import { minuteTick } from "@t3tools/client-runtime/clock";
+import { minuteTick, toServerClock } from "@t3tools/client-runtime/clock";
 import { providerClients } from "@t3tools/client-runtime/provider-clients";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import type { EnvironmentId } from "@t3tools/contracts";
 import {
   collectHttpQuotaSources,
+  collectOpenCodexUsage,
   collectLimitAccounts,
   collectLimitPools,
   displayLimitWindows,
@@ -15,6 +16,8 @@ import {
 } from "@t3tools/shared/usageLimits";
 import {
   collectExternalUsageLinks,
+  presentOpenCodexUsage,
+  openCodexWindowSummary,
   collectLimitNotices,
   cursorUsageWindowDetails,
 } from "@t3tools/shared/usageLimitsCopy";
@@ -347,6 +350,7 @@ export function UsageLimitsSection(props: {
   const selected = selectPresentations(presentations, selectedEnvironmentIds);
   const pools = collectLimitPools(collectLimitAccounts(selected), now);
   const quotaSources = collectHttpQuotaSources(selected);
+  const openCodex = collectOpenCodexUsage(selected);
   const notices = collectLimitNotices(selected, m);
   const externalLinks = collectExternalUsageLinks(selected, m);
   const empty =
@@ -354,6 +358,7 @@ export function UsageLimitsSection(props: {
     notices.length === 0 &&
     failedLabels.length === 0 &&
     externalLinks.length === 0 &&
+    openCodex.length === 0 &&
     quotaSources.length === 0;
 
   return (
@@ -371,6 +376,43 @@ export function UsageLimitsSection(props: {
             : m(msg("No provider on the selected environments reports subscription limits."))}
         </Text>
       ) : null}
+      {openCodex.map((source) => {
+        const at = toServerClock(source.environmentId, now);
+        const formatTime = (iso: string) =>
+          new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+        const reading = presentOpenCodexUsage(source, at, formatTime, m);
+        return (
+          <View
+            key={`${source.environmentId}:${source.provider}`}
+            layout={{ gap: 8, padding: 16 }}
+            style={{ background: theme.groupedCard, cornerRadius: 24 }}
+          >
+            <Text fontSize={16} fontWeight="medium" color={theme.foreground}>
+              {[reading.title, selected.size > 1 ? source.environmentLabel : null]
+                .filter(Boolean)
+                .join(" · ")}
+            </Text>
+            <Text fontSize={12} color={theme.secondary}>
+              {m(msg`Checked ${{ time: formatTime(source.checkedAt) }}`)}
+            </Text>
+            {reading.notice ? (
+              <Text fontSize={14} color={theme.secondary} numberOfLines={0}>
+                {reading.notice}
+              </Text>
+            ) : null}
+            {reading.windows.map((window) => (
+              <Text key={window.id} fontSize={14} color={theme.secondary} numberOfLines={0}>
+                {`${window.label} · ${openCodexWindowSummary(window, at, formatTime, m)}`}
+              </Text>
+            ))}
+            {reading.credits ? (
+              <Text fontSize={12} color={theme.secondary} numberOfLines={0}>
+                {[reading.credits, reading.expiry].filter(Boolean).join(" · ")}
+              </Text>
+            ) : null}
+          </View>
+        );
+      })}
       {quotaSources.map((source) => (
         <View
           key={source.key}

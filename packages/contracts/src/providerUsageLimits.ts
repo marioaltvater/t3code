@@ -108,7 +108,7 @@ export const HttpQuotaResponse = Schema.Struct({
 
 export const UsageLimitSourceSnapshot = Schema.Struct({
   id: UsageLimitSourceId,
-  kind: Schema.Literals(["cliproxy", "http", "codexCli"]),
+  kind: Schema.Literals(["cliproxy", "http", "openCodex"]),
   label: TrimmedNonEmptyString,
   /** Origin of the hub, which also serves the agents sent through it. */
   origin: Schema.optional(TrimmedNonEmptyString),
@@ -117,11 +117,25 @@ export const UsageLimitSourceSnapshot = Schema.Struct({
   checkedAt: IsoDateTime,
   accounts: ForwardCompatibleArray(UsageLimitSourceAccount),
   quotaAccounts: Schema.optional(ForwardCompatibleArray(HttpQuotaAccount)),
-  codexCli: Schema.optional(
+  openCodex: Schema.optional(
     Schema.Struct({
-      windows: ForwardCompatibleArray(ServerProviderUsageWindow),
-      bankedCredits: Schema.optional(NonNegativeInt),
-      unavailable: Schema.optional(Schema.Literals(["probeFailed", "noWindows"])),
+      provider: Schema.Literals(["openai", "anthropic"]),
+      windows: Schema.Array(
+        Schema.Struct({
+          kind: Schema.Literals(["session", "weekly"]),
+          usedPercent: ServerProviderUsageWindow.fields.usedPercent,
+          observedAt: IsoDateTime,
+          resetsAt: Schema.optional(IsoDateTime),
+        }),
+      ),
+      credits: Schema.optional(
+        Schema.Struct({
+          availableCount: NonNegativeInt,
+          expiresAt: Schema.Array(IsoDateTime),
+          checkedAt: IsoDateTime,
+        }),
+      ),
+      unavailable: Schema.optional(Schema.Literal(true)),
     }),
   ),
   /** Hub provider names of enabled accounts that T3 Code cannot read. */

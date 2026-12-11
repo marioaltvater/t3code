@@ -6647,9 +6647,16 @@
   ],
   "c0866aaf188ceac1": [["hour"], " dzisiaj"],
   "0104ebdbc1ec7df1": [["hour"], " wczoraj"],
-  "cc5bb7e7694cb2e1": "Could not read local Codex CLI usage.",
+  "d0dc9743595c7b5d": "5 godzin",
+  "b3f11f03195b5d6b": "Tygodniowo",
+  "65928c71fa34c3e8": "OpenCodex jest niedostępny.",
   "3b5f582e3e25a848": "Stale reading. Refresh to check current usage.",
   "7f885e0e9626b3d2": "Nie zgłoszono żadnych limitów.",
+  "19664df1b3a6ccd9": ["Wygasa ", ["time"]],
+  "b7d2b3e87fd73e81": ["Zostało ", ["remaining"], "%"],
+  "b00acc791a8e0a29": "Powyżej tempa",
+  "e9a32d3bc6c4b17d": "Poniżej tempa",
+  "552e139c0166cffe": "W tempie",
   "6b8d559d76312da4": [
     [
       "count",
@@ -11709,9 +11716,6 @@
   "4cfac1a091aae90a": "Wszystko gotowe",
   "89ff0ce41685e2e8": ["Zwiń zadania, ukończono ", ["done"], " z ", ["total"]],
   "fded5ecafb4a8e2c": ["Rozwiń zadania, ukończono ", ["done"], " z ", ["total"]],
-  "b00acc791a8e0a29": "Powyżej tempa",
-  "552e139c0166cffe": "W tempie",
-  "e9a32d3bc6c4b17d": "Poniżej tempa",
   "0424f7ef1bbd30f8": "Limity",
   "4dd4656ecbf1e048": "Skonfiguruj",
   "f70dcd91536eb023": "Okno kontekstu",
@@ -23831,7 +23835,6 @@
     "%"
   ],
   "6977df3fb154ad9c": ["Zostało ", ["remaining"], "% · okna zostało ", ["timeLeft"], "%"],
-  "b7d2b3e87fd73e81": ["Zostało ", ["remaining"], "%"],
   "8916271b7399914a": ["Resetuje się ", ["resetsAt"], " · ", ["resetsIn"]],
   "655e5ff47f47156c": ["Resetuje się ", ["resetsAt"]],
   "c517732cc9303a51": "Używanie…",
@@ -23873,7 +23876,6 @@
       "v": "v"
     }
   ],
-  "e185ebc571e13e3e": "Local Codex CLI account",
   "8bd6f07136317c8f": "Żaden dostawca w wybranych środowiskach nie raportuje limitów subskrypcji.",
   "87f5d0c61b335f38": "Zobacz użycie w ChatGPT na swoim połączonym koncie.",
   "d57eef71f53204b9": "Koszt",

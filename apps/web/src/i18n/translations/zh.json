@@ -5362,9 +5362,16 @@
   "7d822069545a9d88": ["此客户端比 ", ["environment"], " 上的服务器版本旧，其用量未计入总计。"],
   "c0866aaf188ceac1": ["今天 ", ["hour"]],
   "0104ebdbc1ec7df1": ["昨天 ", ["hour"]],
-  "cc5bb7e7694cb2e1": "Could not read local Codex CLI usage.",
+  "d0dc9743595c7b5d": "5 小时",
+  "b3f11f03195b5d6b": "每周",
+  "65928c71fa34c3e8": "OpenCodex 暂不可用。",
   "3b5f582e3e25a848": "Stale reading. Refresh to check current usage.",
   "7f885e0e9626b3d2": "没有报告限额。",
+  "19664df1b3a6ccd9": ["到期时间 ", ["time"]],
+  "b7d2b3e87fd73e81": ["剩余 ", ["remaining"], "%"],
+  "b00acc791a8e0a29": "用量消耗偏快",
+  "e9a32d3bc6c4b17d": "用量消耗偏慢",
+  "552e139c0166cffe": "用量消耗适中",
   "6b8d559d76312da4": [
     [
       "count",
@@ -9850,9 +9857,6 @@
   "4cfac1a091aae90a": "全部完成",
   "89ff0ce41685e2e8": ["折叠任务，已完成 ", ["done"], " 项，共 ", ["total"], " 项"],
   "fded5ecafb4a8e2c": ["展开任务，已完成 ", ["done"], " 项，共 ", ["total"], " 项"],
-  "b00acc791a8e0a29": "用量消耗偏快",
-  "552e139c0166cffe": "用量消耗适中",
-  "e9a32d3bc6c4b17d": "用量消耗偏慢",
   "0424f7ef1bbd30f8": "限制",
   "4dd4656ecbf1e048": "设置",
   "f70dcd91536eb023": "上下文窗口",
@@ -20711,7 +20715,6 @@
   ],
   "d5f8adfb2413e4cc": [["label"], "：剩余 ", ["remaining"], "%，窗口剩余 ", ["timeLeft"], "%"],
   "6977df3fb154ad9c": ["剩余 ", ["remaining"], "% · 窗口剩余 ", ["timeLeft"], "%"],
-  "b7d2b3e87fd73e81": ["剩余 ", ["remaining"], "%"],
   "8916271b7399914a": [["resetsAt"], " 重置 · ", ["resetsIn"]],
   "655e5ff47f47156c": [["resetsAt"], " 重置"],
   "c517732cc9303a51": "正在使用…",
@@ -20753,7 +20756,6 @@
       "v": "v"
     }
   ],
-  "e185ebc571e13e3e": "Local Codex CLI account",
   "8bd6f07136317c8f": "选中的环境上没有提供方报告订阅限制。",
   "87f5d0c61b335f38": "用已连接的账户在 ChatGPT 中查看用量。",
   "d57eef71f53204b9": "费用",

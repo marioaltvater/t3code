@@ -162,18 +162,18 @@ export function renderPersonalAppImageLauncher(input: {
   readonly appImagePath: string;
   readonly launcherPath: string;
   readonly helperPath: string;
-  readonly enableLocalCodexUsage: boolean;
+  readonly enableOpenCodexUsage: boolean;
 }): string {
   const app = `app=${shellWord(input.appImagePath)}`;
   return [
     "#!/bin/sh",
     app,
-    ...(input.enableLocalCodexUsage
+    ...(input.enableOpenCodexUsage
       ? [
-          "export T3CODE_LOCAL_CODEX_USAGE=true",
+          "export T3CODE_OPENCODEX_USAGE=true",
           `export T3CODE_DESKTOP_LAUNCHER_PATH=${shellWord(input.launcherPath)}`,
         ]
-      : ["unset T3CODE_LOCAL_CODEX_USAGE T3CODE_DESKTOP_LAUNCHER_PATH"]),
+      : ["unset T3CODE_OPENCODEX_USAGE T3CODE_DESKTOP_LAUNCHER_PATH"]),
     `helper=${shellWord(input.helperPath)}`,
     'if [ -f "$helper" ] && [ -O "$helper" ] && [ ! -L "$helper" ] && [ ! "$helper" -ef "$0" ] &&',
     '   [ "$(stat -c %a -- "$helper" 2>/dev/null)" = 700 ] &&',

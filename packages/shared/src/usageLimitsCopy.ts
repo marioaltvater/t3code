@@ -8,11 +8,11 @@ import { mFallback, msg, plural, part, type M, type Msg } from "gt-i18n";
 
 import {
   collectExternalUsageLinks as collectExternalUsageLinksWith,
-  type collectLocalCodexUsage,
+  type collectOpenCodexUsage,
   cursorUsageWindowDetails as cursorUsageWindowDetailsBase,
   type LimitPool,
   type LimitPresentations,
-  localCodexUsageIsStale,
+  paceOf,
   providersWithLimits,
   type ResetCreditChoice,
   resetCountdown,
@@ -23,17 +23,85 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-export function localCodexUsageNotice(
-  source: ReturnType<typeof collectLocalCodexUsage>[number],
+export function presentOpenCodexUsage(
+  source: ReturnType<typeof collectOpenCodexUsage>[number],
   now: number,
+  formatTime: (date: string) => string,
   resolve: M = mFallback,
-): string | null {
-  if (source.unavailable === "probeFailed")
-    return resolve(msg("Could not read local Codex CLI usage."));
-  if (localCodexUsageIsStale(source, now))
-    return resolve(msg("Stale reading. Refresh to check current usage."));
-  if (source.unavailable === "noWindows") return resolve(msg("No limits reported."));
-  return null;
+) {
+  const fresh = (iso: string, minutes: number) => {
+    const age = now - Date.parse(iso);
+    return age >= -MINUTE && age < minutes * MINUTE;
+  };
+  const current = !source.unavailable && fresh(source.checkedAt, 15);
+  const windows = source.windows.flatMap((item): ServerProviderUsageWindow[] => {
+    if (
+      !current ||
+      !fresh(item.observedAt, 15) ||
+      (item.resetsAt && !(Date.parse(item.resetsAt) > now))
+    )
+      return [];
+    const session = item.kind === "session";
+    const minutes = session ? 300 : 10080;
+    return [
+      {
+        id: item.kind,
+        kind: item.kind,
+        label: session ? resolve(msg("5-hour")) : resolve(msg("Weekly")),
+        usedPercent: item.usedPercent,
+        resetsAt: item.resetsAt,
+        windowDurationMins:
+          item.resetsAt && Date.parse(item.resetsAt) - now <= minutes * MINUTE
+            ? minutes
+            : undefined,
+      },
+    ];
+  });
+  const credits = source.credits;
+  const showCredits =
+    current &&
+    credits &&
+    fresh(credits.checkedAt, 20) &&
+    credits.expiresAt.every((date) => Date.parse(date) > now);
+  const notice = source.unavailable
+    ? resolve(msg("OpenCodex unavailable."))
+    : !current || windows.length < source.windows.length || (credits && !showCredits)
+      ? resolve(msg("Stale reading. Refresh to check current usage."))
+      : windows.length === 0
+        ? resolve(msg("No limits reported."))
+        : null;
+  return {
+    title: source.provider === "openai" ? "OpenAI · OpenCodex" : "Anthropic · OpenCodex",
+    windows,
+    notice,
+    credits: showCredits ? bankedResetCreditsLabel(credits.availableCount, resolve) : null,
+    expiry:
+      showCredits && credits.expiresAt.length
+        ? resolve(msg`Expires ${{ time: credits.expiresAt.map(formatTime).join(" · ") }}`)
+        : null,
+  };
+}
+
+export function openCodexWindowSummary(
+  window: ServerProviderUsageWindow,
+  now: number,
+  formatTime: (date: string) => string,
+  resolve: M = mFallback,
+) {
+  const pace = paceOf(window, now);
+  return [
+    resolve(msg`${{ remaining: 100 - window.usedPercent }}% left`),
+    window.resetsAt ? formatTime(window.resetsAt) : null,
+    pace === "ahead"
+      ? resolve(msg("Ahead of pace"))
+      : pace === "under"
+        ? resolve(msg("Under pace"))
+        : pace === "on"
+          ? resolve(msg("On pace"))
+          : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 export function bankedResetCreditsLabel(count: number, resolve: M = mFallback) {
@@ -130,7 +198,7 @@ export function collectLimitNotices(
       if (notice) notices.add(`${label(environmentLabel, name)}: ${notice}`);
     }
     for (const source of presentation.serverConfig?.usageLimitSources ?? []) {
-      if (source.kind === "codexCli") continue;
+      if (source.kind === "openCodex") continue;
       if (source.error) {
         notices.add(`${label(environmentLabel, source.label)}: ${source.error}`);
       } else if (source.accounts.length === 0 && source.unreadProviders?.length) {

@@ -22,7 +22,7 @@ icon_dir="$data_dir/icons"
 app_path="$app_dir/T3-Code-Personal.AppImage"
 launcher_dir="$data_dir/com.marioaltvater.T3Code"
 launcher_path="$launcher_dir/launch-personal"
-enable_local_codex_usage="${T3CODE_LOCAL_CODEX_USAGE:-false}"
+enable_opencodex_usage="${T3CODE_OPENCODEX_USAGE:-false}"
 mkdir -p "$app_dir" "$applications_dir" "$icon_dir"
 # Hold the lock through replacement so parallel installers cannot validate against a stale baseline.
 exec 9>"$app_dir/.T3-Code-Personal.install.lock"
@@ -36,11 +36,11 @@ chmod 755 "$temporary_app"
 node "$repo_dir/scripts/personal-install-guard.ts" "$repo_dir" "$temporary_app" "$app_path"
 exec_target="\"$app_path\""
 # An existing protocol entry can still reference the wrapper after a default reinstall.
-if [[ "$enable_local_codex_usage" == true || ( -f "$launcher_path" && ! -L "$launcher_path" ) ]]; then
+if [[ "$enable_opencodex_usage" == true || ( -f "$launcher_path" && ! -L "$launcher_path" ) ]]; then
   mkdir -p -m 700 "$launcher_dir"
   temporary_launcher="$(mktemp "$launcher_dir/.launch-personal.XXXXXXXX")"
   exec_target="$(node --input-type=module - \
-    "$repo_dir" "$app_path" "$launcher_path" "$temporary_launcher" "$enable_local_codex_usage" <<'JS'
+    "$repo_dir" "$app_path" "$launcher_path" "$temporary_launcher" "$enable_opencodex_usage" <<'JS'
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -49,14 +49,14 @@ const {
   escapeDesktopEntryExecArgument,
   renderPersonalAppImageLauncher,
 } = await import(pathToFileURL(join(repo, "apps/desktop/src/app/DesktopLinuxUrlHandler.ts")).href);
-const enableLocalCodexUsage = optIn === "true";
+const enableOpenCodexUsage = optIn === "true";
 writeFileSync(temporaryLauncher, renderPersonalAppImageLauncher({
   appImagePath,
   launcherPath,
   helperPath: join(dirname(launcherPath), "open-url"),
-  enableLocalCodexUsage,
+  enableOpenCodexUsage,
 }));
-process.stdout.write(escapeDesktopEntryExecArgument(enableLocalCodexUsage ? launcherPath : appImagePath));
+process.stdout.write(escapeDesktopEntryExecArgument(enableOpenCodexUsage ? launcherPath : appImagePath));
 JS
 )"
   chmod 700 "$temporary_launcher"

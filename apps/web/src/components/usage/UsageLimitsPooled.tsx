@@ -3,9 +3,8 @@ import {
   collectHttpQuotaSources,
   collectLimitAccounts,
   collectLimitPools,
-  collectLocalCodexUsage,
+  collectOpenCodexUsage,
   displayLimitWindows,
-  localCodexUsageIsStale,
   type LimitAccount,
   type LimitPool,
   type LimitPoolMember,
@@ -52,13 +51,12 @@ import {
   useResetCredit,
 } from "./UsageLimits";
 import {
-  bankedResetCreditsLabel,
   collectExternalUsageLinks,
   collectLimitNotices,
   cursorUsageWindowDetails,
   formatDuration,
   formatResetsIn,
-  localCodexUsageNotice,
+  presentOpenCodexUsage,
   resetCreditChoices,
 } from "@t3tools/shared/usageLimitsCopy";
 
@@ -695,50 +693,47 @@ function PoolSection({ pool, now }: { readonly pool: LimitPool; readonly now: nu
   );
 }
 
-function LocalCodexUsageCard({
+function OpenCodexUsageCard({
   source,
   showEnvironment,
 }: {
-  readonly source: ReturnType<typeof collectLocalCodexUsage>[number];
+  readonly source: ReturnType<typeof collectOpenCodexUsage>[number];
   readonly showEnvironment: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
   const now = toServerClock(source.environmentId, Date.parse(`${useNowMinute()}:00Z`));
-  const notice = localCodexUsageNotice(source, now, m);
-  const windows = localCodexUsageIsStale(source, now)
-    ? source.windows.map((window) => ({ ...window, resetsAt: undefined }))
-    : source.windows;
+  const formatTime = (iso: string) => formatDateTimeTimestamp(iso, timestampFormat);
+  const reading = presentOpenCodexUsage(source, now, formatTime, m);
   return (
-    <section className="space-y-3 rounded-xl border p-4">
+    <section className="@container space-y-3 rounded-xl border p-4">
       <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 className="text-sm font-medium">
-          <T>Local Codex CLI account</T>
+          {reading.title}
           {showEnvironment ? ` · ${source.environmentLabel}` : null}
         </h2>
         <p className="text-xs text-muted-foreground">
-          <T>Read-only</T>
-          {" · "}
-          {gt`Checked ${{ time: formatDateTimeTimestamp(source.checkedAt, timestampFormat) }}`}
+          {gt`Checked ${{ time: formatTime(source.checkedAt) }}`}
         </p>
       </header>
-      {notice ? (
+      {reading.notice ? (
         <p role="status" className="text-sm text-muted-foreground">
-          {notice}
+          {reading.notice}
         </p>
       ) : null}
-      {windows.length > 0 ? (
+      {reading.windows.length ? (
         <LimitWindows
-          driver={ProviderDriverKind.make("codex")}
-          windows={windows}
+          driver={ProviderDriverKind.make(source.provider === "openai" ? "codex" : "claudeAgent")}
+          windows={reading.windows}
           now={now}
           compact
+          formatReset={(date) => gt`Resets ${{ resetsAt: formatTime(date) }}`}
         />
       ) : null}
-      {source.bankedCredits !== undefined ? (
+      {reading.credits ? (
         <p className="text-xs text-muted-foreground">
-          {bankedResetCreditsLabel(source.bankedCredits, m)}
+          {[reading.credits, reading.expiry].filter(Boolean).join(" · ")}
         </p>
       ) : null}
     </section>
@@ -758,7 +753,7 @@ export function UsageLimitsPooled({
   const segmentPopoverActions = useRef<PopoverPrimitive.Root.Actions | null>(null);
   const pools = collectLimitPools(collectLimitAccounts(presentations), now);
   const quotaSources = collectHttpQuotaSources(presentations);
-  const localCodex = collectLocalCodexUsage(presentations);
+  const openCodex = collectOpenCodexUsage(presentations);
   const notices = collectLimitNotices(presentations, m);
   const externalLinks = collectExternalUsageLinks(presentations, m);
   return (
@@ -767,14 +762,14 @@ export function UsageLimitsPooled({
       notices.length === 0 &&
       externalLinks.length === 0 &&
       quotaSources.length === 0 &&
-      localCodex.length === 0 ? (
+      openCodex.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           <T>No provider on the selected environments reports subscription limits.</T>
         </p>
       ) : null}
-      {localCodex.map((source) => (
-        <LocalCodexUsageCard
-          key={source.environmentId}
+      {openCodex.map((source) => (
+        <OpenCodexUsageCard
+          key={`${source.environmentId}:${source.provider}`}
           source={source}
           showEnvironment={presentations.size > 1}
         />

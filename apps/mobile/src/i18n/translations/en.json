@@ -4195,6 +4195,7 @@
   "b6ce3d3b43671157": "Account",
   "748868c96e771b99": "Select an environment to see limits.",
   "51aa0219340d940c": "No provider on the selected environments reports subscription limits.",
+  "2c6975d322e1d722": ["Checked ", ["time"]],
   "0feee62454e0bc13": [["labels"], " could not refresh limits. Showing the last known values."],
   "0ffc40a6b1b0d648": ["Manage usage at ", ["host"]],
   "b8e877bba55ea3a9": "Cost",
@@ -10361,9 +10362,12 @@
   ],
   "c0866aaf188ceac1": [["hour"], " today"],
   "0104ebdbc1ec7df1": [["hour"], " yesterday"],
-  "cc5bb7e7694cb2e1": "Could not read local Codex CLI usage.",
+  "d0dc9743595c7b5d": "5-hour",
+  "b3f11f03195b5d6b": "Weekly",
+  "65928c71fa34c3e8": "OpenCodex unavailable.",
   "3b5f582e3e25a848": "Stale reading. Refresh to check current usage.",
   "7f885e0e9626b3d2": "No limits reported.",
+  "19664df1b3a6ccd9": ["Expires ", ["time"]],
   "6b8d559d76312da4": [
     [
       "count",
@@ -13329,8 +13333,6 @@
       }
     ]
   ],
-  "064ddb643b3752de": "Local Codex CLI account",
-  "2c6975d322e1d722": ["Checked ", ["time"]],
   "d0fa717d49d42313": "Hide account email",
   "9028c87074e02483": "Reveal account email",
   "15e5138588b1ae1d": [

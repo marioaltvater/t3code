@@ -18,13 +18,12 @@ import {
   collectLimitPools,
   elapsedShare,
   exhaustedUsageWindow,
-  localCodexUsageIsStale,
   paceOf,
   paceRemainingPercent,
   resolveNewThreadModelSelection,
   unshownFailedHubAccounts,
 } from "./usageLimits.ts";
-import { bankedResetCreditsLabel } from "./usageLimitsCopy.ts";
+import { bankedResetCreditsLabel, presentOpenCodexUsage } from "./usageLimitsCopy.ts";
 
 const now = Date.parse("2026-09-03T12:00:00.000Z");
 
@@ -37,21 +36,32 @@ const window = {
   resetsAt: "2026-09-03T14:00:00.000Z",
 } as const;
 
-it("expires a local CLI reading independently of its usage percentages", () => {
+it("expires hub windows individually without inferring a reset, pace or banked credits", () => {
+  const checkedAt = "2026-09-03T12:00:00.000Z";
   const source = {
     environmentId: EnvironmentId.make("local"),
     environmentLabel: "Local",
-    checkedAt: "2026-09-03T12:00:00.000Z",
-    windows: [window],
+    checkedAt,
+    provider: "anthropic" as const,
+    windows: [
+      { kind: "session" as const, usedPercent: 0, observedAt: checkedAt },
+      {
+        kind: "weekly" as const,
+        usedPercent: 41,
+        observedAt: "2026-09-03T11:50:00.000Z",
+        resetsAt: "2026-09-09T00:00:00.000Z",
+      },
+    ],
+    credits: { availableCount: 2, checkedAt, expiresAt: ["2026-09-03T12:03:00.000Z"] },
   };
-  expect(localCodexUsageIsStale(source, now + 14 * 60_000)).toBe(false);
-  expect(localCodexUsageIsStale(source, now + 15 * 60_000)).toBe(true);
-  expect(
-    localCodexUsageIsStale(
-      { ...source, windows: [{ ...window, resetsAt: source.checkedAt }] },
-      now,
-    ),
-  ).toBe(true);
+  const read = (minutes: number) => presentOpenCodexUsage(source, now + minutes * 60000, String);
+  expect(read(0).windows.map((item) => paceOf(item, now))).toEqual([null, "ahead"]);
+  expect(read(0).expiry).toContain(source.credits.expiresAt[0]);
+  expect(read(5).credits).toBeNull();
+  expect(read(5).windows.map((w) => w.kind)).toEqual(["session"]);
+  expect(read(15).windows).toEqual([]);
+  expect(read(15).notice).toContain("Stale");
+  expect(presentOpenCodexUsage({ ...source, unavailable: true }, now, String).windows).toEqual([]);
 });
 
 it("renders the reported banked credit count in the account card", () => {

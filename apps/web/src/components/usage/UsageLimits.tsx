@@ -40,6 +40,7 @@ import {
   AlertDialogTitle,
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
+import { cn } from "../../lib/utils";
 import { UsageLimitsPooled } from "./UsageLimitsPooled";
 import { formatResetsIn, resetCreditChoices } from "@t3tools/shared/usageLimitsCopy";
 import { PROVIDER_PRESENTATION } from "./usageProviders";
@@ -212,7 +213,9 @@ export function LimitWindows({
   windows,
   now,
   compact = false,
+  formatReset,
 }: {
+  readonly formatReset?: (iso: string) => string;
   readonly driver: ServerProvider["driver"];
   readonly accentColor?: string | undefined;
   readonly windows: ReadonlyArray<ServerProviderUsageWindow>;
@@ -225,14 +228,19 @@ export function LimitWindows({
   return (
     <div
       className={
-        compact
-          ? "grid grid-cols-[minmax(0,9rem)_minmax(3rem,1fr)_auto] gap-x-3 gap-y-0.5"
-          : "grid grid-cols-[11rem_minmax(0,1fr)_7rem] gap-x-4 gap-y-1"
+        formatReset
+          ? "grid grid-cols-[minmax(0,9rem)_minmax(3rem,1fr)_auto] gap-x-3 gap-y-0.5 @max-md:grid-cols-[minmax(7rem,9rem)_1fr] @max-md:gap-x-2"
+          : compact
+            ? "grid grid-cols-[minmax(0,9rem)_minmax(3rem,1fr)_auto] gap-x-3 gap-y-0.5"
+            : "grid grid-cols-[11rem_minmax(0,1fr)_7rem] gap-x-4 gap-y-1"
       }
     >
       {windows.map((window) => {
         const pace = paceOf(window, now);
-        const resetsIn = formatResetsIn(window, now, m);
+        const resetsIn =
+          formatReset && window.resetsAt
+            ? formatReset(window.resetsAt)
+            : formatResetsIn(window, now, m);
         return (
           <Fragment key={window.id}>
             <span className="flex min-w-0 items-center gap-2 text-xs">
@@ -242,9 +250,14 @@ export function LimitWindows({
               </span>
             </span>
             <WindowBar color={color} window={window} now={now} />
-            <span className="flex items-center gap-2 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+            <span
+              className={cn(
+                "flex items-center gap-2 text-xs whitespace-nowrap text-muted-foreground tabular-nums",
+                formatReset && "@max-md:col-span-2 @max-md:justify-end",
+              )}
+            >
               {pace ? <PaceIcon pace={pace} /> : null}
-              <span className="ms-auto shrink-0">{resetsIn ?? ""}</span>
+              <span className={cn("shrink-0", !formatReset && "ms-auto")}>{resetsIn ?? ""}</span>
             </span>
           </Fragment>
         );
@@ -404,7 +417,14 @@ export function UsageLimitsSection({
               ...config,
               providers: config.providers.filter((provider) => isVisible(provider.driver)),
               usageLimitSources: config.usageLimitSources?.flatMap((source) => {
-                if (source.kind === "codexCli" && !isVisible(ProviderDriverKind.make("codex"))) {
+                if (
+                  source.kind === "openCodex" &&
+                  !isVisible(
+                    ProviderDriverKind.make(
+                      source.openCodex?.provider === "anthropic" ? "claudeAgent" : "codex",
+                    ),
+                  )
+                ) {
                   return [];
                 }
                 const accounts = source.accounts.filter((account) => isVisible(account.driver));

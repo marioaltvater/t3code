@@ -351,30 +351,20 @@ export function collectHttpQuotaSources(presentations: Parameters<typeof collect
   }));
 }
 
-export function collectLocalCodexUsage(presentations: LimitPresentations) {
+export function collectOpenCodexUsage(presentations: LimitPresentations) {
   return [...presentations].flatMap(([environmentId, presentation]) =>
     (presentation.serverConfig?.usageLimitSources ?? []).flatMap((source) =>
-      source.kind === "codexCli" && source.codexCli
+      source.kind === "openCodex" && source.openCodex
         ? [
             {
               environmentId,
               environmentLabel: presentation.entry.target.label,
               checkedAt: source.checkedAt,
-              ...source.codexCli,
+              ...source.openCodex,
             },
           ]
         : [],
     ),
-  );
-}
-
-export function localCodexUsageIsStale(
-  source: ReturnType<typeof collectLocalCodexUsage>[number],
-  now: number,
-): boolean {
-  return (
-    now - Date.parse(source.checkedAt) >= 15 * MINUTE ||
-    source.windows.some((window) => window.resetsAt && Date.parse(window.resetsAt) <= now)
   );
 }
 

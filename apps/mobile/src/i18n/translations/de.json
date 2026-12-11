@@ -4230,6 +4230,7 @@
   "b6ce3d3b43671157": "Konto",
   "748868c96e771b99": "Wähle eine Umgebung, um Limits zu sehen.",
   "51aa0219340d940c": "Kein Anbieter in den ausgewählten Umgebungen meldet Abo-Limits.",
+  "2c6975d322e1d722": ["Checked ", ["time"]],
   "0feee62454e0bc13": [
     ["labels"],
     " konnte die Limits nicht aktualisieren. Die zuletzt bekannten Werte werden angezeigt."
@@ -10562,9 +10563,12 @@
   ],
   "c0866aaf188ceac1": ["heute ", ["hour"]],
   "0104ebdbc1ec7df1": ["gestern ", ["hour"]],
-  "cc5bb7e7694cb2e1": "Could not read local Codex CLI usage.",
+  "d0dc9743595c7b5d": "5 Stunden",
+  "b3f11f03195b5d6b": "Wöchentlich",
+  "65928c71fa34c3e8": "OpenCodex ist nicht verfügbar.",
   "3b5f582e3e25a848": "Stale reading. Refresh to check current usage.",
   "7f885e0e9626b3d2": "Keine Limits gemeldet.",
+  "19664df1b3a6ccd9": ["Ablauf ", ["time"]],
   "6b8d559d76312da4": [
     [
       "count",
@@ -13579,8 +13583,6 @@
       }
     ]
   ],
-  "064ddb643b3752de": "Local Codex CLI account",
-  "2c6975d322e1d722": ["Checked ", ["time"]],
   "d0fa717d49d42313": "Konto-E-Mail ausblenden",
   "9028c87074e02483": "Konto-E-Mail anzeigen",
   "15e5138588b1ae1d": [

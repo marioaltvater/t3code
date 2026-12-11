@@ -5933,9 +5933,16 @@
   ],
   "c0866aaf188ceac1": ["Hoje às ", ["hour"]],
   "0104ebdbc1ec7df1": ["Ontem às ", ["hour"]],
-  "cc5bb7e7694cb2e1": "Could not read local Codex CLI usage.",
+  "d0dc9743595c7b5d": "5 horas",
+  "b3f11f03195b5d6b": "Semanal",
+  "65928c71fa34c3e8": "OpenCodex indisponível.",
   "3b5f582e3e25a848": "Stale reading. Refresh to check current usage.",
   "7f885e0e9626b3d2": "Nenhum limite informado.",
+  "19664df1b3a6ccd9": ["Expira em ", ["time"]],
+  "b7d2b3e87fd73e81": [["remaining"], "% restante"],
+  "b00acc791a8e0a29": "Acima do ritmo",
+  "e9a32d3bc6c4b17d": "Abaixo do ritmo",
+  "552e139c0166cffe": "No ritmo",
   "6b8d559d76312da4": [
     [
       "count",
@@ -10748,9 +10755,6 @@
   "4cfac1a091aae90a": "Tudo concluído",
   "89ff0ce41685e2e8": ["Recolher tarefas, ", ["done"], " de ", ["total"], " concluídas"],
   "fded5ecafb4a8e2c": ["Expandir tarefas, ", ["done"], " de ", ["total"], " concluídas"],
-  "b00acc791a8e0a29": "Acima do ritmo",
-  "552e139c0166cffe": "No ritmo",
-  "e9a32d3bc6c4b17d": "Abaixo do ritmo",
   "0424f7ef1bbd30f8": "Limites",
   "4dd4656ecbf1e048": "Configurar",
   "f70dcd91536eb023": "Janela de contexto",
@@ -22216,7 +22220,6 @@
     "% da janela restante"
   ],
   "6977df3fb154ad9c": [["remaining"], "% restante · ", ["timeLeft"], "% da janela restante"],
-  "b7d2b3e87fd73e81": [["remaining"], "% restante"],
   "8916271b7399914a": ["Redefine ", ["resetsAt"], " · ", ["resetsIn"]],
   "655e5ff47f47156c": ["Redefine ", ["resetsAt"]],
   "c517732cc9303a51": "Usando…",
@@ -22258,7 +22261,6 @@
       "v": "v"
     }
   ],
-  "e185ebc571e13e3e": "Local Codex CLI account",
   "8bd6f07136317c8f": "Nenhum provedor nos ambientes selecionados informa limites de assinatura.",
   "87f5d0c61b335f38": "Veja o uso no ChatGPT com sua conta conectada.",
   "d57eef71f53204b9": "Custo",

@@ -84,7 +84,7 @@ it.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
         ...process.env,
         HOME: home,
         XDG_DATA_HOME: data,
-        T3CODE_LOCAL_CODEX_USAGE: undefined,
+        T3CODE_OPENCODEX_USAGE: undefined,
         T3CODE_DESKTOP_LAUNCHER_PATH: undefined,
         APPIMAGE_EXTRACT_AND_RUN: undefined,
         APPDIR: undefined,
@@ -98,7 +98,7 @@ it.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
       const helper = NodePath.join(launcherDir, "open-url");
       const appScript = [
         "#!/bin/sh",
-        'printf "%s\\n" "${T3CODE_LOCAL_CODEX_USAGE:-off}" "${T3CODE_DESKTOP_LAUNCHER_PATH:-}"',
+        'printf "%s\\n" "${T3CODE_OPENCODEX_USAGE:-off}" "${T3CODE_DESKTOP_LAUNCHER_PATH:-}"',
         'printf "%s\\n" "${APPIMAGE_EXTRACT_AND_RUN:-}" "${TMPDIR:-}" "${APPDIR:-}" "$@"',
         'if [ -n "${APPIMAGE_EXTRACT_AND_RUN:-}" ]; then stat -c "%a" "$TMPDIR"; fi',
         "",
@@ -108,7 +108,7 @@ it.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
         NodeChildProcess.spawnSync("bash", [installer, artifact], {
           env: {
             ...env,
-            T3CODE_LOCAL_CODEX_USAGE: optIn ? "true" : undefined,
+            T3CODE_OPENCODEX_USAGE: optIn ? "true" : undefined,
             FIXTURE_GUARD_REFUSES: refuse ? "1" : undefined,
           },
           encoding: "utf8",
@@ -136,7 +136,7 @@ it.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
       NodeAssert.equal(NodeFS.existsSync(launcher), false);
 
       const optedInInstall = install(true);
-      NodeAssert.equal(optedInInstall.status, 0, optedInInstall.stderr);
+      NodeAssert.equal(optedInInstall.status, 0, optedInInstall.stderr + optedInInstall.stdout);
       NodeAssert.equal(NodeFS.statSync(launcher).mode & 0o777, 0o700);
       NodeAssert.ok(NodeFS.readFileSync(entry, "utf8").includes(`Exec="${launcher}" %U`));
       const appDir = NodePath.dirname(installedImage);

@@ -4109,6 +4109,7 @@
   "b6ce3d3b43671157": "계정",
   "748868c96e771b99": "한도를 보려면 환경을 선택하세요.",
   "51aa0219340d940c": "선택한 환경에 구독 한도를 보고하는 제공자가 없습니다.",
+  "2c6975d322e1d722": ["Checked ", ["time"]],
   "0feee62454e0bc13": [
     ["labels"],
     "의 한도를 새로 고칠 수 없습니다. 마지막으로 확인된 값을 표시합니다."
@@ -9951,9 +9952,12 @@
   ],
   "c0866aaf188ceac1": ["오늘 ", ["hour"]],
   "0104ebdbc1ec7df1": ["어제 ", ["hour"]],
-  "cc5bb7e7694cb2e1": "Could not read local Codex CLI usage.",
+  "d0dc9743595c7b5d": "5시간",
+  "b3f11f03195b5d6b": "주간",
+  "65928c71fa34c3e8": "OpenCodex를 사용할 수 없습니다.",
   "3b5f582e3e25a848": "Stale reading. Refresh to check current usage.",
   "7f885e0e9626b3d2": "보고된 한도가 없습니다.",
+  "19664df1b3a6ccd9": ["만료 ", ["time"]],
   "6b8d559d76312da4": [
     [
       "count",
@@ -12729,8 +12733,6 @@
       }
     ]
   ],
-  "064ddb643b3752de": "Local Codex CLI account",
-  "2c6975d322e1d722": ["Checked ", ["time"]],
   "d0fa717d49d42313": "계정 이메일 숨기기",
   "9028c87074e02483": "계정 이메일 표시",
   "15e5138588b1ae1d": [

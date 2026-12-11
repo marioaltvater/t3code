@@ -2091,7 +2091,9 @@ export const layerWsRpc = (
       const visibleUsageLimitSources = (sources: ReadonlyArray<UsageLimitSourceSnapshot>) =>
         canReadPersonalUsage
           ? sources
-          : sources.filter((source) => source.kind !== "codexCli" && source.codexCli === undefined);
+          : sources.filter(
+              (source) => source.kind !== "openCodex" && source.openCodex === undefined,
+            );
       const currentUsageLimitSources = usageLimitSources.current.pipe(
         Effect.map(visibleUsageLimitSources),
       );

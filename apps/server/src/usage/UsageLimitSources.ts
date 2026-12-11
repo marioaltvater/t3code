@@ -12,6 +12,7 @@ import {
   type UsageLimitSourceSnapshot,
 } from "@t3tools/contracts";
 import { resolveServerBackgroundActivitySettings } from "@t3tools/shared/backgroundActivitySettings";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { hubRoutes } from "@t3tools/shared/usageLimits";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
@@ -26,7 +27,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as FileSystem from "effect/FileSystem";
 import * as HttpClientError from "effect/http/HttpClientError";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
@@ -37,7 +38,7 @@ import { resolveSettingsSecrets } from "../secrets/settingsSecretValue.ts";
 import * as Settings from "../serverSettings.ts";
 import { windowLimitsModel } from "../provider/claudeUsageLimits.ts";
 import { makeCliproxyApi } from "./cliproxyApi.ts";
-import { readCodexCliUsage } from "./codexCliUsage.ts";
+import { readOpenCodexUsage } from "./openCodexUsage.ts";
 
 const decodeHttpQuotaJson = Schema.decodeUnknownEffect(Schema.fromJsonString(HttpQuotaResponse));
 const decodeHttpQuotaResponse = Effect.fn("UsageLimitSources.decodeHttpQuotaResponse")(function* (
@@ -176,11 +177,12 @@ function missingManagementKey(config: UsageLimitSourceConfig): string {
 
 /** @public */
 export const make = Effect.gen(function* () {
-  const localCodexUsage = yield* Config.Boolean("T3CODE_LOCAL_CODEX_USAGE").pipe(
+  const openCodexUsage = yield* Config.Boolean("T3CODE_OPENCODEX_USAGE").pipe(
     Config.withDefault(false),
     Effect.orElseSucceed(() => false),
   );
-  const spawner = yield* Effect.serviceOption(ChildProcessSpawner.ChildProcessSpawner);
+  const home = yield* HostProcess.HomeDirectory;
+  const fs = yield* Effect.serviceOption(FileSystem.FileSystem);
   const api = yield* makeCliproxyApi;
   const http = yield* HttpClient.HttpClient;
   const settingsService = yield* Settings.ServerSettingsService;
@@ -305,30 +307,29 @@ export const make = Effect.gen(function* () {
     Effect.forkScoped,
   );
 
-  // A slow local reading must never hold the lock used by hub reset and recovery.
-  const localSnapshot = yield* SubscriptionRef.make<UsageLimitSourceSnapshot | undefined>(
-    undefined,
-  );
-  const localRefreshLock = yield* Semaphore.make(1);
-  const refreshLocal =
-    localCodexUsage && spawner._tag === "Some"
-      ? readCodexCliUsage().pipe(
-          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner.value),
-          Effect.flatMap((snapshot) => SubscriptionRef.set(localSnapshot, snapshot)),
-          localRefreshLock.withPermits(1),
-          // Bound the queue wait as well as the probe's own deadline.
-          Effect.timeoutOption("15 seconds"),
-          Effect.asVoid,
+  const personal = yield* SubscriptionRef.make<ReadonlyArray<UsageLimitSourceSnapshot>>([]);
+  const personalLock = yield* Semaphore.make(1);
+  const refreshPersonal =
+    openCodexUsage && fs._tag === "Some"
+      ? readOpenCodexUsage().pipe(
+          Effect.provideService(FileSystem.FileSystem, fs.value),
+          Effect.provideService(HostProcess.HomeDirectory, home),
+          Effect.flatMap((next) =>
+            SubscriptionRef.update(personal, (previous) =>
+              samePlainValue(previous, next) ? previous : next,
+            ),
+          ),
+          personalLock.withPermits(1),
         )
       : Effect.void;
-  const refresh = Effect.all([refreshConfigured, refreshLocal], {
+  const refresh = Effect.all([refreshConfigured, refreshPersonal], {
     concurrency: 2,
     discard: true,
   });
-  const withLocal = (
+  const withPersonal = (
     sources: ReadonlyArray<UsageLimitSourceSnapshot>,
-    local: UsageLimitSourceSnapshot | undefined,
-  ) => (local ? [...sources, local] : sources);
+    readings: ReadonlyArray<UsageLimitSourceSnapshot>,
+  ) => (readings.length ? [...sources, ...readings] : sources);
 
   // Shares the refresh lock so a stale in-flight read cannot overwrite a redemption.
   const consumeResetCredit = Effect.fn("UsageLimitSources.consumeResetCredit")(function* (
@@ -401,7 +402,7 @@ export const make = Effect.gen(function* () {
   yield* refresh.pipe(Effect.forkScoped);
 
   return {
-    current: Effect.zipWith(Ref.get(stateRef), SubscriptionRef.get(localSnapshot), withLocal),
+    current: Effect.zipWith(Ref.get(stateRef), SubscriptionRef.get(personal), withPersonal),
     consumeResetCredit,
     refresh,
     refreshConfigured,
@@ -416,7 +417,7 @@ export const make = Effect.gen(function* () {
           );
         }),
       );
-      return Stream.zipLatestWith(configured, SubscriptionRef.changes(localSnapshot), withLocal);
+      return Stream.zipLatestWith(configured, SubscriptionRef.changes(personal), withPersonal);
     },
   } satisfies UsageLimitSources["Service"];
 });

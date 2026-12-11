@@ -5988,9 +5988,16 @@
   ],
   "c0866aaf188ceac1": ["heute ", ["hour"]],
   "0104ebdbc1ec7df1": ["gestern ", ["hour"]],
-  "cc5bb7e7694cb2e1": "Could not read local Codex CLI usage.",
+  "d0dc9743595c7b5d": "5 Stunden",
+  "b3f11f03195b5d6b": "Wöchentlich",
+  "65928c71fa34c3e8": "OpenCodex ist nicht verfügbar.",
   "3b5f582e3e25a848": "Stale reading. Refresh to check current usage.",
   "7f885e0e9626b3d2": "Keine Limits gemeldet.",
+  "19664df1b3a6ccd9": ["Ablauf ", ["time"]],
+  "b7d2b3e87fd73e81": [["remaining"], " % übrig"],
+  "b00acc791a8e0a29": "Über dem Tempo",
+  "e9a32d3bc6c4b17d": "Unter dem Tempo",
+  "552e139c0166cffe": "Im Tempo",
   "6b8d559d76312da4": [
     [
       "count",
@@ -10843,9 +10850,6 @@
   "4cfac1a091aae90a": "Alles erledigt",
   "89ff0ce41685e2e8": ["Aufgaben einklappen, ", ["done"], " von ", ["total"], " erledigt"],
   "fded5ecafb4a8e2c": ["Aufgaben ausklappen, ", ["done"], " von ", ["total"], " erledigt"],
-  "b00acc791a8e0a29": "Über dem Tempo",
-  "552e139c0166cffe": "Im Tempo",
-  "e9a32d3bc6c4b17d": "Unter dem Tempo",
   "0424f7ef1bbd30f8": "Limits",
   "4dd4656ecbf1e048": "Einrichten",
   "f70dcd91536eb023": "Kontextfenster",
@@ -22281,7 +22285,6 @@
     " % des Zeitfensters übrig"
   ],
   "6977df3fb154ad9c": [["remaining"], " % übrig · ", ["timeLeft"], " % des Zeitfensters übrig"],
-  "b7d2b3e87fd73e81": [["remaining"], " % übrig"],
   "8916271b7399914a": ["Zurückgesetzt ", ["resetsAt"], " · ", ["resetsIn"]],
   "655e5ff47f47156c": ["Zurückgesetzt ", ["resetsAt"]],
   "c517732cc9303a51": "Wird verwendet…",
@@ -22323,7 +22326,6 @@
       "v": "v"
     }
   ],
-  "e185ebc571e13e3e": "Local Codex CLI account",
   "8bd6f07136317c8f": "Kein Anbieter in den ausgewählten Umgebungen meldet Abo-Limits.",
   "87f5d0c61b335f38": "Nutzung in ChatGPT mit deinem verbundenen Konto ansehen.",
   "d57eef71f53204b9": "Kosten",

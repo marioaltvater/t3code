@@ -43,16 +43,16 @@ Usage aggregates history across Codex, Claude Code, Grok Build, OpenCode, Antigr
   - Pure API-key accounts generally do not report subscription limits.
 - **Mobile widget**: Add the **Subscription usage** widget on iOS or Android to monitor Codex and Claude quotas from your home screen.
 
-### Local Codex CLI account
+### OpenCodex subscriptions
 
-On your personal T3 server, launch with `T3CODE_LOCAL_CODEX_USAGE=true` to show
-**Local Codex CLI account** under **Usage → Limits**. The card reads the ChatGPT
-login used by `codex` on that server, including its `CODEX_HOME` if set. It
-shows the windows Codex reports, the banked reset count when available, and
-when the reading was checked. Use **Refresh limits** to check again.
+On a personal server with the OpenCodex collector enabled, **Usage → Limits**
+shows OpenAI and Anthropic separately for administrative clients. Each card
+shows the account windows reported by the hub, their renewal times when known,
+and any banked reset credits and expiries. The pace indicator needs a known
+window length and renewal time. Expired or stale values disappear.
 
-The card is read-only and stays separate from shared relay quotas. Enable it
-on a personal server whose connected clients may see the account's usage.
+**Refresh limits** rereads the collector's latest snapshot. These cards are
+read-only and never use the local CLI login or combine accounts.
 
 ## Connect a CLIProxyAPI hub
 
