@@ -89,6 +89,36 @@ function readPages(storage: PageStorage): PageIndex {
   );
 }
 
+async function commitPageEdit(commit: () => void) {
+  if (typeof window === "undefined") return commit();
+  if (window.navigator.locks) return window.navigator.locks.request(STORAGE_KEY, commit);
+
+  // Plain HTTP on a LAN lacks Web Locks. A readwrite transaction queues other windows
+  // until this callback returns. Keep one source of truth in the existing profile key.
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open(STORAGE_KEY, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("edits");
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction("edits", "readwrite");
+      tx.onabort = () => reject(tx.error);
+      tx.objectStore("edits").get(0).onsuccess = () => {
+        try {
+          commit();
+          resolve();
+        } catch (error) {
+          reject(error);
+        }
+      };
+    });
+  } finally {
+    db.close();
+  }
+}
+
 interface PinnedBrowserPagesState {
   byThreadKey: PageIndex;
   pin: (ref: ScopedThreadRef, page: PinnedBrowserPage) => Promise<void>;
@@ -97,7 +127,7 @@ interface PinnedBrowserPagesState {
 }
 
 export function createPinnedBrowserPagesStore(storage: () => PageStorage) {
-  const store = create<PinnedBrowserPagesState>((set) => {
+  return create<PinnedBrowserPagesState>((set) => {
     async function update(ref: ScopedThreadRef, input: PinnedBrowserPage, pinned: boolean) {
       const page = sanitizePage(input);
       if (!page) return;
@@ -117,11 +147,7 @@ export function createPinnedBrowserPagesStore(storage: () => PageStorage) {
         set({ byThreadKey });
       };
       try {
-        if (typeof window !== "undefined" && window.navigator.locks) {
-          await window.navigator.locks.request(STORAGE_KEY, commit);
-        } else {
-          commit();
-        }
+        await commitPageEdit(commit);
       } catch {
         toastManager.add({
           type: "error",
@@ -142,7 +168,6 @@ export function createPinnedBrowserPagesStore(storage: () => PageStorage) {
       },
     };
   });
-  return store;
 }
 
 export const usePinnedBrowserPagesStore = createPinnedBrowserPagesStore(() => window.localStorage);
