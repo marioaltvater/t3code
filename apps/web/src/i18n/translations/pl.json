@@ -9721,11 +9721,11 @@
   "62430a10261a50af": "Dokończ wątek",
   "b4ed06cfd051c3f4": "Wybudź wątek",
   "8b6b79702f5776bd": "Zmień nazwę wątku",
+  "c3f232dde5df8094": "Show all projects",
+  "67e4f470a455ad23": ["Filter by ", ["project"]],
   "662e3aee2fab6995": "Zachowanie automatycznego dokańczania",
   "b342eb56e62beedd": "Zgodnie z ustawieniami",
   "8f769eaef1b7d7e8": "Nigdy",
-  "c3f232dde5df8094": "Show all projects",
-  "67e4f470a455ad23": ["Filter by ", ["project"]],
   "875235e18aff9e7e": "Zarchiwizuj wątek",
   "6ac6617c5cc58099": "Generowanie tytułu nie powiodło się.",
   "9c3335ce1b33fac4": "Nie udało się wygenerować ponownie tytułu wątku",
@@ -23517,28 +23517,6 @@
   "ed6d7d499e49f776": ", pracuje",
   "e2d530b6975f1016": "Ukryj powiadomienie o aktualizacji dostawcy",
   "3cef7762c22f5fb1": "Ukryj do zmiany stanu dostawcy",
-  "079c938b15263152": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["shown"], " wątki z pull requestem"],
-        "many": [["shown"], " wątków z pull requestem"],
-        "one": [["shown"], " wątek z pull requestem"],
-        "other": [["shown"], " wątku z pull requestem"]
-      }
-    ]
-  ],
-  "0d3c18666db35887": ["Działania dla grupy ", ["name"]],
-  "fff4e0dabbb7668d": "Nowy wątek w grupie",
-  "e63f39d2dec63ede": "Odepnij grupę",
-  "9f574222c0dc9b59": "Przypnij grupę",
-  "d13b02f1d40e3334": "Otwórz grupę ponownie",
-  "dd34a9899eea60c4": "Zakończ grupę",
-  "1a6b9a352e22522d": "Wybudź grupę",
-  "4f6d4b853f5e7adc": "Odłóż grupę",
-  "9061c9db0c7c9863": "Zmień nazwę grupy",
-  "67f766e89d72d0c8": "Rozgrupuj wątki",
   "689aaab6a2ebc383": ["Nowy wątek (", ["shortcut"], ")"],
   "ec7b0cdfbad3781b": "Ostatnie wyszukiwania",
   "864ca44018ff0359": "Wyczyść historię wyszukiwania",
