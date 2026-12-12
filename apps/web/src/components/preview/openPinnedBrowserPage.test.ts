@@ -11,6 +11,8 @@ import { expect, it, vi } from "vite-plus/test";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import {
   applyPreviewServerSnapshot,
+  markPreviewSessionClosing,
+  applyPreviewDesktopState,
   readThreadPreviewState,
   resetPreviewStateForTests,
 } from "~/previewStateStore";
@@ -78,6 +80,24 @@ it("does not reuse a tab from another profile or one navigated away", async () =
     ...snapshot,
     tabId: "navigated",
     navStatus: { _tag: "Success", url: "https://example.com/other", title: "Other" },
+  });
+  applyPreviewServerSnapshot(threadRef, { ...snapshot, tabId: "closing" });
+  markPreviewSessionClosing(threadRef, "closing");
+  applyPreviewServerSnapshot(threadRef, snapshot);
+  applyPreviewDesktopState(threadRef, snapshot.tabId, {
+    hasWebContents: true,
+    navStatus: { _tag: "Success", url: "https://example.com/away", title: "Away" },
+    canGoBack: true,
+    canGoForward: false,
+    loading: false,
+    zoomFactor: 1,
+    pictureInPicture: false,
+    colorScheme: "system",
+    audioMuted: false,
+    audible: false,
+    controller: "none",
+    viewerSize: null,
+    favicon: null,
   });
   const openPreview = vi.fn(async () => AsyncResult.success({ ...snapshot, tabId: "new" }));
   await openPinnedBrowserPage({ threadRef, page, openPreview });

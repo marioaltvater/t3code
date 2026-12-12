@@ -83,6 +83,7 @@ it.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
       const env = {
         ...process.env,
         HOME: home,
+        XDG_CONFIG_HOME: NodePath.join(home, ".config"),
         XDG_DATA_HOME: data,
         T3CODE_OPENCODEX_USAGE: undefined,
         T3CODE_DESKTOP_LAUNCHER_PATH: undefined,
@@ -127,6 +128,11 @@ it.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
       NodeAssert.equal(NodeFS.existsSync(launcher), false);
       NodeAssert.equal(launch(installedImage)[0], "off");
 
+      const profile = NodePath.join(home, ".config", "t3code-personal", "Local Storage", "leveldb");
+      NodeFS.mkdirSync(profile, { recursive: true });
+      const existing = NodePath.join(profile, "000001.ldb");
+      const contents = Buffer.from("_t3code-personal://app\0t3code:pinned-browser-pages:v1");
+      NodeFS.writeFileSync(existing, contents);
       const before = NodeFS.readFileSync(entry, "utf8");
       NodeFS.appendFileSync(artifact, "# replacement image\n");
       const refusedInstall = install(true, true);
@@ -211,6 +217,7 @@ it.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
       NodeAssert.equal(defaultReinstall.status, 0, defaultReinstall.stderr);
       NodeAssert.equal(NodeFS.readFileSync(entry, "utf8"), before);
       NodeAssert.equal(launch(launcher, uri)[0], "off");
+      NodeAssert.deepEqual(NodeFS.readFileSync(existing), contents);
     } finally {
       NodeFS.rmSync(root, { recursive: true, force: true });
     }

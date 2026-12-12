@@ -11159,6 +11159,8 @@
   "14172f88d51d8511": "Échec",
   "2a61b633ec5035a5": "Pas encore d’agent",
   "f7061db16d7a60d0": "Could not open pinned page",
+  "7aed3a30ee91dc21": "Impossible d’enregistrer les pages épinglées. Réessayez.",
+  "7c1176a1319ef19c": "Impossible de charger les pages épinglées.",
   "f4c464b96f73a481": "Pinned pages",
   "6e008912370ca144": "The integrated browser is unavailable.",
   "cf12dc2e425b47bc": "Pair this client with preview access to open pinned pages.",

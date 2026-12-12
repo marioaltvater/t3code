@@ -386,14 +386,18 @@ describe("PreviewView", () => {
     await using _screen = await render(view());
     await userEvent.click(page.getByRole("button", { name: "Preview menu" }));
     await userEvent.click(page.getByRole("menuitem", { name: "Pin page to thread" }));
-    expect(
-      usePinnedBrowserPagesStore.getState().byThreadKey[scopedThreadKey(TEST_THREAD_REF)],
-    ).toEqual([{ url: mocks.pageUrl, title: "Example", profileId: DEFAULT_BROWSER_PROFILE_ID }]);
+    await vi.waitFor(() =>
+      expect(
+        usePinnedBrowserPagesStore.getState().byThreadKey[scopedThreadKey(TEST_THREAD_REF)],
+      ).toEqual([{ url: mocks.pageUrl, title: "Example", profileId: DEFAULT_BROWSER_PROFILE_ID }]),
+    );
     await userEvent.click(page.getByRole("button", { name: "Preview menu" }));
     await userEvent.click(page.getByRole("menuitem", { name: "Unpin page from thread" }));
-    expect(
-      usePinnedBrowserPagesStore.getState().byThreadKey[scopedThreadKey(TEST_THREAD_REF)],
-    ).toBeUndefined();
+    await vi.waitFor(() =>
+      expect(
+        usePinnedBrowserPagesStore.getState().byThreadKey[scopedThreadKey(TEST_THREAD_REF)],
+      ).toBeUndefined(),
+    );
   });
   it.each(["mailto:alice@example.com", "http://"])(
     "reports rejected address %s without navigating or recording it",

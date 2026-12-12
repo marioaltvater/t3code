@@ -14,7 +14,7 @@ import {
   samePinnedPage,
   type PinnedBrowserPage,
 } from "~/pinnedBrowserPagesStore";
-import { readThreadPreviewState, setActivePreviewTab } from "~/previewStateStore";
+import { previewNavStatus, readThreadPreviewState, setActivePreviewTab } from "~/previewStateStore";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { pinnedPageAssetResource } from "~/browser/pinnedPageAsset";
 
@@ -28,13 +28,14 @@ export async function openPinnedBrowserPage<E, AssetError = never>(input: {
     input: { resource: AssetResource };
   }) => Promise<AtomCommandResult<AssetCreateUrlResult, AssetError>>;
 }) {
-  const existing = Object.values(readThreadPreviewState(input.threadRef).sessions).find(
-    (snapshot) => {
-      if (snapshot.navStatus._tag === "LoadFailed") return false;
-      const page = pinnedPageFromSnapshot(snapshot);
-      return page !== null && samePinnedPage(page, input.page);
-    },
-  );
+  const state = readThreadPreviewState(input.threadRef);
+  const existing = Object.values(state.sessions).find((snapshot) => {
+    if (state.closingTabIds.has(snapshot.tabId)) return false;
+    const navigation = previewNavStatus(snapshot, state.desktopByTabId[snapshot.tabId] ?? null);
+    if (navigation._tag === "LoadFailed") return false;
+    const page = pinnedPageFromSnapshot(snapshot, navigation);
+    return page !== null && samePinnedPage(page, input.page);
+  });
   if (existing) {
     setActivePreviewTab(input.threadRef, existing.tabId);
     useRightPanelStore.getState().openBrowser(input.threadRef, existing.tabId);

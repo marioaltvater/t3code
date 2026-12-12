@@ -89,7 +89,7 @@ import {
 } from "react";
 
 import { isElectron } from "~/env";
-import type { DesktopPreviewOverlay } from "~/previewStateStore";
+import { previewNavStatus, type DesktopPreviewOverlay } from "~/previewStateStore";
 import { linkedThreadTitle } from "~/linkedThreadSurface";
 import { isPreviewFileSurface, type RightPanelSurface } from "~/rightPanelStore";
 import { cn } from "~/lib/utils";
@@ -1531,7 +1531,10 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     const menuOverlay = menuPreviewTabId ? (props.desktopByTabId[menuPreviewTabId] ?? null) : null;
     const menuMuted = menuOverlay?.audioMuted ?? false;
     const menuSnapshot = menuPreviewTabId ? props.previewSessions[menuPreviewTabId] : null;
-    const pinPage = pinnedPageFromSnapshot(menuSnapshot ?? null);
+    const pinPage = pinnedPageFromSnapshot(
+      menuSnapshot ?? null,
+      previewNavStatus(menuSnapshot ?? null, menuOverlay),
+    );
     const pinRef =
       props.environmentId && menuSnapshot
         ? {
@@ -1599,8 +1602,8 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       case "toggle-pin-page": {
         if (pinPage && pinRef) {
           const store = usePinnedBrowserPagesStore.getState();
-          if (pagePinned) store.unpin(pinRef, pinPage);
-          else store.pin(pinRef, pinPage);
+          if (pagePinned) void store.unpin(pinRef, pinPage);
+          else void store.pin(pinRef, pinPage);
         }
         break;
       }

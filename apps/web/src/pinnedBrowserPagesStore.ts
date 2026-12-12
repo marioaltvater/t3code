@@ -5,9 +5,10 @@ import {
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { msg } from "gt-react";
 
-import { resolveStorage } from "./lib/storage";
+import { toastManager } from "./components/ui/toast";
+import { m } from "./i18n/messages";
 import { pinnedPageUrlKey } from "./browser/pinnedPageAsset";
 
 export interface PinnedBrowserPage {
@@ -36,11 +37,12 @@ function sanitizePage(value: unknown): PinnedBrowserPage | null {
 
 export function pinnedPageFromSnapshot(
   snapshot: PreviewSessionSnapshot | null,
+  navigation = snapshot?.navStatus,
 ): PinnedBrowserPage | null {
-  if (!snapshot || snapshot.navStatus._tag === "Idle") return null;
+  if (!snapshot || !navigation || navigation._tag === "Idle") return null;
   return sanitizePage({
-    url: snapshot.navStatus.url,
-    title: snapshot.navStatus.title,
+    url: navigation.url,
+    title: navigation.title,
     profileId: snapshot.profileId ?? DEFAULT_BROWSER_PROFILE_ID,
   });
 }
@@ -51,10 +53,29 @@ export function samePinnedPage(left: PinnedBrowserPage, right: PinnedBrowserPage
   );
 }
 
-function restorePages(value: unknown): Record<string, PinnedBrowserPage[]> {
-  if (!value || typeof value !== "object" || !("byThreadKey" in value)) return {};
-  const raw = value.byThreadKey;
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+const STORAGE_KEY = "t3code:pinned-browser-pages:v1";
+type PageStorage = Pick<Storage, "getItem" | "setItem">;
+type PageIndex = Record<string, PinnedBrowserPage[]>;
+
+function readPages(storage: PageStorage): PageIndex {
+  const saved = storage.getItem(STORAGE_KEY);
+  if (saved === null) return {};
+  const value: unknown = JSON.parse(saved);
+  if (
+    !value ||
+    typeof value !== "object" ||
+    !("version" in value) ||
+    value.version !== 0 ||
+    !("state" in value) ||
+    !value.state ||
+    typeof value.state !== "object" ||
+    !("byThreadKey" in value.state)
+  ) {
+    throw new Error("Unknown pinned pages format");
+  }
+  const raw = value.state.byThreadKey;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw))
+    throw new Error("Invalid pinned pages");
   return Object.fromEntries(
     Object.entries(raw).flatMap(([key, entries]) => {
       if (!Array.isArray(entries)) return [];
@@ -69,47 +90,72 @@ function restorePages(value: unknown): Record<string, PinnedBrowserPage[]> {
 }
 
 interface PinnedBrowserPagesState {
-  byThreadKey: Record<string, PinnedBrowserPage[]>;
-  pin: (ref: ScopedThreadRef, page: PinnedBrowserPage) => void;
-  unpin: (ref: ScopedThreadRef, page: PinnedBrowserPage) => void;
+  byThreadKey: PageIndex;
+  pin: (ref: ScopedThreadRef, page: PinnedBrowserPage) => Promise<void>;
+  unpin: (ref: ScopedThreadRef, page: PinnedBrowserPage) => Promise<void>;
+  refresh: () => void;
 }
 
-export const usePinnedBrowserPagesStore = create<PinnedBrowserPagesState>()(
-  persist(
-    (set) => ({
-      byThreadKey: {},
-      pin: (ref, input) => {
-        const page = sanitizePage(input);
-        if (!page) return;
-        const key = scopedThreadKey(ref);
-        set((state) => {
-          const pages = state.byThreadKey[key] ?? [];
-          if (pages.some((existing) => samePinnedPage(existing, page))) return state;
-          return { byThreadKey: { ...state.byThreadKey, [key]: [...pages, page] } };
-        });
-      },
-      unpin: (ref, page) =>
-        set((state) => {
-          const key = scopedThreadKey(ref);
-          const pages = state.byThreadKey[key];
-          if (!pages) return state;
-          const next = pages.filter((existing) => !samePinnedPage(existing, page));
-          const byThreadKey = { ...state.byThreadKey };
+export function createPinnedBrowserPagesStore(storage: () => PageStorage) {
+  const store = create<PinnedBrowserPagesState>((set) => {
+    async function update(ref: ScopedThreadRef, input: PinnedBrowserPage, pinned: boolean) {
+      const page = sanitizePage(input);
+      if (!page) return;
+      const key = scopedThreadKey(ref);
+      // Other windows can change the same profile before their storage event arrives.
+      const commit = () => {
+        const target = storage();
+        const byThreadKey = readPages(target);
+        const pages = byThreadKey[key] ?? [];
+        const matches = (existing: PinnedBrowserPage) => samePinnedPage(existing, page);
+        if (pages.some(matches) !== pinned) {
+          const next = pinned ? [...pages, page] : pages.filter((entry) => !matches(entry));
           if (next.length) byThreadKey[key] = next;
           else delete byThreadKey[key];
-          return { byThreadKey };
-        }),
-    }),
-    {
-      name: "t3code:pinned-browser-pages:v1",
-      storage: createJSONStorage(() =>
-        resolveStorage(typeof window !== "undefined" ? window.localStorage : undefined),
-      ),
-      partialize: (state) => ({ byThreadKey: state.byThreadKey }),
-      merge: (persisted, current) => ({ ...current, byThreadKey: restorePages(persisted) }),
-    },
-  ),
-);
+          target.setItem(STORAGE_KEY, JSON.stringify({ state: { byThreadKey }, version: 0 }));
+        }
+        set({ byThreadKey });
+      };
+      try {
+        if (typeof window !== "undefined" && window.navigator.locks) {
+          await window.navigator.locks.request(STORAGE_KEY, commit);
+        } else {
+          commit();
+        }
+      } catch {
+        toastManager.add({
+          type: "error",
+          title: m(msg("Could not save pinned pages. Try again.")),
+        });
+      }
+    }
+    return {
+      byThreadKey: {},
+      pin: (ref, page) => update(ref, page, true),
+      unpin: (ref, page) => update(ref, page, false),
+      refresh: () => {
+        try {
+          set({ byThreadKey: readPages(storage()) });
+        } catch {
+          toastManager.add({ type: "error", title: m(msg("Could not load pinned pages.")) });
+        }
+      },
+    };
+  });
+  return store;
+}
+
+export const usePinnedBrowserPagesStore = createPinnedBrowserPagesStore(() => window.localStorage);
+
+if (typeof window !== "undefined") {
+  const refresh = usePinnedBrowserPagesStore.getState().refresh;
+  refresh();
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === STORAGE_KEY || event.key === null) refresh();
+  };
+  window.addEventListener("storage", onStorage);
+  import.meta.hot?.dispose(() => window.removeEventListener("storage", onStorage));
+}
 
 const EMPTY_PAGES: readonly PinnedBrowserPage[] = [];
 

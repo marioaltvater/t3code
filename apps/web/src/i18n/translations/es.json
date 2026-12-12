@@ -11086,6 +11086,8 @@
   "14172f88d51d8511": "Falló",
   "2a61b633ec5035a5": "Aún no hay agentes",
   "f7061db16d7a60d0": "Could not open pinned page",
+  "7aed3a30ee91dc21": "No se pudieron guardar las páginas fijadas. Inténtalo de nuevo.",
+  "7c1176a1319ef19c": "No se pudieron cargar las páginas fijadas.",
   "f4c464b96f73a481": "Pinned pages",
   "6e008912370ca144": "The integrated browser is unavailable.",
   "cf12dc2e425b47bc": "Pair this client with preview access to open pinned pages.",

@@ -10568,6 +10568,8 @@
   "14172f88d51d8511": "失敗",
   "2a61b633ec5035a5": "エージェントはまだいません",
   "f7061db16d7a60d0": "Could not open pinned page",
+  "7aed3a30ee91dc21": "ピン留めしたページを保存できませんでした。もう一度お試しください。",
+  "7c1176a1319ef19c": "ピン留めしたページを読み込めませんでした。",
   "f4c464b96f73a481": "Pinned pages",
   "6e008912370ca144": "The integrated browser is unavailable.",
   "cf12dc2e425b47bc": "Pair this client with preview access to open pinned pages.",

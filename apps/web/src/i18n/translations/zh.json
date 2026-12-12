@@ -10224,6 +10224,8 @@
   "14172f88d51d8511": "失败",
   "2a61b633ec5035a5": "还没有智能体",
   "f7061db16d7a60d0": "Could not open pinned page",
+  "7aed3a30ee91dc21": "无法保存置顶页面。请重试。",
+  "7c1176a1319ef19c": "无法加载置顶页面。",
   "f4c464b96f73a481": "Pinned pages",
   "6e008912370ca144": "The integrated browser is unavailable.",
   "cf12dc2e425b47bc": "Pair this client with preview access to open pinned pages.",

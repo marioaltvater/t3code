@@ -107,14 +107,18 @@ it("keeps pinning discoverable on an empty tab, then pins and unpins its loaded 
     button: "right",
   });
   await userEvent.click(page.getByRole("menuitem", { name: "Pin page to thread" }));
-  expect(usePinnedBrowserPagesStore.getState().byThreadKey[scopedThreadKey(ref)]).toEqual([
-    { url: "https://example.com/docs", title: "Docs", profileId: DEFAULT_BROWSER_PROFILE_ID },
-  ]);
+  await vi.waitFor(() =>
+    expect(usePinnedBrowserPagesStore.getState().byThreadKey[scopedThreadKey(ref)]).toEqual([
+      { url: "https://example.com/docs", title: "Docs", profileId: DEFAULT_BROWSER_PROFILE_ID },
+    ]),
+  );
   await userEvent.click(screen.getByRole("button", { name: "Docs", exact: true }), {
     button: "right",
   });
   await userEvent.click(page.getByRole("menuitem", { name: "Unpin page from thread" }));
-  expect(usePinnedBrowserPagesStore.getState().byThreadKey[scopedThreadKey(ref)]).toBeUndefined();
+  await vi.waitFor(() =>
+    expect(usePinnedBrowserPagesStore.getState().byThreadKey[scopedThreadKey(ref)]).toBeUndefined(),
+  );
 });
 import { subscribePreviewAction, type PreviewAction } from "./preview/previewActionBus";
 

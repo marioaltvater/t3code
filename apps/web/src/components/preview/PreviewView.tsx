@@ -280,7 +280,7 @@ export function PreviewView({
   const navStatus = previewPageNavigation(snapshot, desktopOverlay);
   const url = navStatus._tag === "Idle" ? "" : navStatus.url;
   const pinnedPages = usePinnedBrowserPages(threadRef);
-  const pinPage = pinnedPageFromSnapshot(snapshot);
+  const pinPage = pinnedPageFromSnapshot(snapshot, navStatus);
   const pagePinned = pinPage !== null && pinnedPages.some((page) => samePinnedPage(page, pinPage));
   const loading = desktopOverlay?.loading ?? navStatus._tag === "Loading";
   const canGoBack = desktopOverlay?.canGoBack ?? snapshot?.canGoBack ?? false;
@@ -1121,8 +1121,8 @@ export function PreviewView({
                       pinned: pagePinned,
                       onToggle: () => {
                         const store = usePinnedBrowserPagesStore.getState();
-                        if (pagePinned) store.unpin(threadRef, pinPage);
-                        else store.pin(threadRef, pinPage);
+                        if (pagePinned) void store.unpin(threadRef, pinPage);
+                        else void store.pin(threadRef, pinPage);
                       },
                     }
                   : undefined

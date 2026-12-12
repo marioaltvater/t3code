@@ -113,7 +113,7 @@ export function ThreadPinnedPages({ threadRef }: { threadRef: ScopedThreadRef })
               <ThreadDetailsControl
                 part="icon"
                 aria-label={gt`Unpin ${{ page: page.title || page.url }}`}
-                onClick={() => usePinnedBrowserPagesStore.getState().unpin(threadRef, page)}
+                onClick={() => void usePinnedBrowserPagesStore.getState().unpin(threadRef, page)}
               >
                 <PinOff />
               </ThreadDetailsControl>
