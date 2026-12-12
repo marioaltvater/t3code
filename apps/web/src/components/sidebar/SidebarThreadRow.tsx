@@ -2567,7 +2567,3 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
     </li>
   );
 });
-
-export const SIDEBAR_GROUP_DRAG_OFFSET = "--sidebar-group-drag-y";
-export const SIDEBAR_SORTABLE_DRAG_DISABLED = { draggable: true } as const;
-export const SIDEBAR_SORTABLE_DRAG_ENABLED = { draggable: false } as const;

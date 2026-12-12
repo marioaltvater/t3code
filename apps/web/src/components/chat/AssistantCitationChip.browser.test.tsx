@@ -289,6 +289,8 @@ describe("citation comment caret", () => {
     await expect.element(cancel).toHaveFocus();
     expect(cancel.element().textContent).toBe("Cancel");
     await userEvent.keyboard("{Enter}");
+    await expect.element(page.getByRole("button", { name: "Keep editing" })).toHaveFocus();
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}{Enter}");
     await expect.element(field).not.toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
     await page.getByRole("button", { name: "Edit citation comment", exact: true }).click();
@@ -304,6 +306,7 @@ describe("citation comment popup position", () => {
     document.body.append(viewport);
     using _viewport = { [Symbol.dispose]: () => viewport.remove() };
     viewport.append(source.sourceAnchor.source);
+    source.sourceAnchor.range.selectNodeContents(source.sourceAnchor.source);
     await using _screen = await mount(
       { ...source.sourceAnchor, viewport },
       vi.fn(() => true),
@@ -393,7 +396,7 @@ describe("citation comment dictation", () => {
     useDictation();
     const screen = await mount(undefined, onSave);
     await page.getByRole("button", { name: "Start voice input" }).click();
-    await expect.element(page.getByRole("button", { name: "Finish voice input" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Stop voice input" })).toBeVisible();
     return screen;
   }
 
@@ -406,7 +409,7 @@ describe("citation comment dictation", () => {
         `In paragraph ${index + 1}, leave enough room around the heading to read it alongside the image.`,
     ).join("\n\n");
     mocks.transcript = Promise.resolve(transcript);
-    await page.getByRole("button", { name: "Finish voice input" }).click();
+    await page.getByRole("button", { name: "Stop voice input" }).click();
     const field = page.getByRole("textbox", { name: "Comment on selected text" });
     await expect.element(field).toHaveValue(transcript);
     await expect.element(field).toHaveFocus();
@@ -436,7 +439,7 @@ describe("citation comment dictation", () => {
     await using _screen = await startDictation(onSave);
     let finish!: (text: string) => void;
     mocks.transcript = new Promise((resolve) => (finish = resolve));
-    await page.getByRole("button", { name: "Finish voice input" }).click();
+    await page.getByRole("button", { name: "Stop voice input" }).click();
     await vi.waitFor(() => expect(mocks.transcribeCalls).toBe(1));
 
     await page.getByRole("button", { name: "Outside" }).click();

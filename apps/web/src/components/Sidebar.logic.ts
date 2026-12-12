@@ -1,4 +1,3 @@
-import type { ScopedProjectRef } from "@t3tools/contracts";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
@@ -1482,11 +1481,4 @@ export function sortScopedProjectsForSidebar<
       left.environmentId.localeCompare(right.environmentId) ||
       left.id.localeCompare(right.id),
   );
-}
-
-export interface ThreadGroupDestination {
-  readonly projectRef: ScopedProjectRef;
-  readonly projectLabel: string;
-  /** The machine's name, when the destinations are on more than one machine. */
-  readonly environmentLabel: string | null;
 }

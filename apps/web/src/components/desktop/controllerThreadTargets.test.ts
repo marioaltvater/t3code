@@ -52,6 +52,15 @@ function partition(
   });
 }
 
+it("keeps a group sibling active when only one member is pinned", () => {
+  const group = { id: "one", name: "One" };
+  const rows = partition([thread("first", { group, pinnedAt: now }), thread("second", { group })]);
+  expect(rows.pinnedThreads.map((row) => row.id)).toEqual(["first"]);
+  expect(rows.activeThreads.map((row) => row.id)).toEqual(["second"]);
+  const targets = resolveControllerThreadTargets({ ...rows, pinnedSections: [] });
+  expect(targets.activeThreads.map((ref) => ref.threadId)).toEqual(["second"]);
+});
+
 it("selects the first six Active shelf rows, excluding parked, pinned, archived and subagent threads", () => {
   const active = Array.from({ length: 8 }, (_, index) =>
     thread(`active-${index + 1}`, {

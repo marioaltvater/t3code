@@ -993,7 +993,9 @@ export function PreviewView({
     // A focused page swallows its own keydowns, so the desktop forwards these
     // shortcuts from the guest as menu actions instead. The guest is in the main window.
     const unsubscribeMenu = (view === window ? window.desktopBridge : undefined)?.onMenuAction(
-      (action) => {
+      (action, sourceTabId) => {
+        if (action === "preview.annotate" && sourceTabId)
+          onAnnotateShortcut(undefined, sourceTabId);
         if (action === "preview.focusUrl") onPreviewAction("focus-url");
         if (action === "preview.zoomIn") onPreviewAction("zoom-in");
         if (action === "preview.zoomOut") onPreviewAction("zoom-out");

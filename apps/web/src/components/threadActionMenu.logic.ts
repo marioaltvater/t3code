@@ -234,7 +234,7 @@ export function isThreadTriageAction(action: string): boolean {
 }
 
 /** Lists the groups to join. With none to join, the entry opens the dialog for a new group. */
-export function buildGroupMenuItems(
+function buildGroupMenuItems(
   state: {
     readonly grouped: boolean;
     readonly groups: ReadonlyArray<ThreadGroup>;
@@ -351,7 +351,7 @@ function copyChildren(
 }
 
 /** Joins groups of items with a separator before each group after the first non-empty one. */
-export function joinMenuGroups<T extends string>(
+function joinMenuGroups<T extends string>(
   groups: ReadonlyArray<ReadonlyArray<ContextMenuItem<T>>>,
 ): ReadonlyArray<ContextMenuItem<T>> {
   return groups
@@ -691,6 +691,17 @@ export function buildThreadActionMenuItems(
           },
         ]
       : []),
+    ...(state.projectFilter
+      ? [
+          {
+            id: "filter-by-project" as const,
+            label: state.projectFilter.isActive
+              ? resolve(msg("Show all projects"))
+              : resolve(msg`Filter by ${{ project: state.projectFilter.label }}`),
+            icon: "folder-tree",
+          },
+        ]
+      : []),
     ...(state.supports.autoSettleOptOut
       ? [
           {
@@ -709,17 +720,6 @@ export function buildThreadActionMenuItems(
                 checked: !state.autoSettleEnabled,
               },
             ],
-          },
-        ]
-      : []),
-    ...(state.projectFilter
-      ? [
-          {
-            id: "filter-by-project" as const,
-            label: state.projectFilter.isActive
-              ? resolve(msg("Show all projects"))
-              : resolve(msg`Filter by ${{ project: state.projectFilter.label }}`),
-            icon: "folder-tree",
           },
         ]
       : []),

@@ -121,6 +121,7 @@ export function AssistantCitationCommentEditor({
   };
   useImperativeHandle(editorRef, () => ({
     finish: (settle) => {
+      if (confirmingDiscard) return true;
       if (!speech.blocksSubmission || speech.preparing) return false;
       speech.submitAfterDictation((text) => {
         if (mountedRef.current) settle(text);
@@ -131,29 +132,41 @@ export function AssistantCitationCommentEditor({
     confirmDiscard,
   }));
   return (
-    <div data-citation-comment-editor="true" className="flex max-h-(--available-height) flex-col">
-      <InlineCommentComposer
-        speech={speech}
-        field={{
-          ref: textareaRef,
-          value: comment,
-          "aria-label": gt`Comment on selected text`,
-          "aria-description": gt`Enter to save the citation comment; Command/Ctrl+Enter to save and send; Shift+Enter for a new line.`,
-          placeholder: gt`Add an optional comment...`,
-          onChange: (event) => updateComment(event.currentTarget.value),
-        }}
-        maximumCommentLength={ASSISTANT_CITATION_MAX_COMMENT_LENGTH}
-        onSubmit={onSubmit}
-        onSend={onSubmitAndSend ?? onSubmit}
-        onCancel={cancel}
-      >
-        <blockquote className="mb-1 flex min-w-0 items-center gap-1.5 rounded-md bg-muted/60 px-2 py-1.5 text-xs text-muted-foreground">
-          <QuoteIcon aria-hidden="true" className="size-3 shrink-0" />
-          <span className="truncate" dir="auto">
-            {citation.text}
-          </span>
-        </blockquote>
-      </InlineCommentComposer>
+    <div
+      data-citation-comment-editor="true"
+      className="flex max-h-(--available-height) flex-col"
+      onKeyDownCapture={(event) => {
+        if (!confirmingDiscard || event.key !== "Escape" || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        event.stopPropagation();
+        keepEditing();
+      }}
+    >
+      <div className="flex min-h-0 flex-col" inert={confirmingDiscard}>
+        <InlineCommentComposer
+          disabled={confirmingDiscard}
+          speech={speech}
+          field={{
+            ref: textareaRef,
+            value: comment,
+            "aria-label": gt`Comment on selected text`,
+            "aria-description": gt`Enter to save the citation comment; Command/Ctrl+Enter to save and send; Shift+Enter for a new line.`,
+            placeholder: gt`Add an optional comment...`,
+            onChange: (event) => updateComment(event.currentTarget.value),
+          }}
+          maximumCommentLength={ASSISTANT_CITATION_MAX_COMMENT_LENGTH}
+          onSubmit={onSubmit}
+          onSend={onSubmitAndSend ?? onSubmit}
+          onCancel={cancel}
+        >
+          <blockquote className="mb-1 flex min-w-0 items-center gap-1.5 rounded-md bg-muted/60 px-2 py-1.5 text-xs text-muted-foreground">
+            <QuoteIcon aria-hidden="true" className="size-3 shrink-0" />
+            <span className="truncate" dir="auto">
+              {citation.text}
+            </span>
+          </blockquote>
+        </InlineCommentComposer>
+      </div>
       {confirmingDiscard ? (
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="destructive-outline" size="xs" onClick={discard}>

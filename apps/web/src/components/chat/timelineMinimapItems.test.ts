@@ -224,7 +224,7 @@ describe("timeline minimap previews", () => {
       assistantText: null,
     });
     expect(preview?.userText).toBe(
-      "Array[int](0) misses on a cold start. Comment: why *twice*? Where do __init__.py and math.ts cover this now?",
+      "Array[int](0) misses on a cold start. Comment: why *twice*? Where do __init__.py and [math.ts](src/math.ts) cover this **now**?",
     );
   });
 

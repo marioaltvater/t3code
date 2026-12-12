@@ -58,8 +58,11 @@ export function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     environmentId: EnvironmentId,
     capability: "threadSettlement" | "threadSnooze",
   ) => serverConfigs.get(environmentId)?.environment.capabilities[capability] === true;
+  // Personal sections order individual pins. A server group must not promote unpinned siblings.
   const partition = partitionThreadList({
-    threads,
+    threads: threads.some((thread) => thread.group)
+      ? threads.map((thread) => (thread.group ? { ...thread, group: null } : thread))
+      : threads,
     now: preciseNow,
     scopedProjectKeys,
     delegatedUnderParent: input.delegatedUnderParent,

@@ -62,7 +62,7 @@ export function SidebarThreadHeader({
     : gt`New thread`;
 
   return (
-    <div className="@container/thread-header flex min-w-0 flex-1 items-center gap-1">
+    <div className="@container/thread-header isolate flex min-w-0 flex-1 items-center gap-1">
       {/* A label so a click anywhere on the field, including its icon, focuses the input. */}
       <label
         className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-sm font-medium text-sidebar-muted-foreground [-webkit-app-region:no-drag] hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-within:bg-sidebar-row-hover focus-within:text-sidebar-foreground has-focus-visible:ring-1 has-focus-visible:ring-inset has-focus-visible:ring-ring/70"
@@ -218,7 +218,7 @@ export function SidebarHeaderIconButton({
           type="button"
           aria-label={label}
           {...rest}
-          className={cn("relative size-7 shrink-0", className)}
+          className={cn("relative size-7 shrink-0 not-pointer-fine:overflow-visible", className)}
         />
       }
       label={tooltip}
@@ -226,7 +226,7 @@ export function SidebarHeaderIconButton({
       {children}
       <span
         aria-hidden
-        className="pointer-events-none absolute left-1/2 top-1/2 size-[max(100%,3rem)] -translate-1/2 pointer-fine:hidden"
+        className="absolute left-1/2 top-1/2 -z-10 size-[max(100%,3rem)] -translate-1/2 pointer-fine:hidden"
       />
     </SharedTooltipTrigger>
   );

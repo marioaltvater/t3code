@@ -1,6 +1,5 @@
 import {
   assistantCitationsToPlainText,
-  collectAssistantCitations,
   splitsSurrogatePair,
 } from "@t3tools/shared/assistantCitations";
 import { GITHUB_ALERT_MARKER } from "@t3tools/shared/markdownGithubAlerts";
@@ -199,20 +198,20 @@ function markdownMinimapPreview(
   return compact.length > 0 ? compact : null;
 }
 
-// Quote and chip text is literal, so Markdown sees each as a character the message lacks.
 function userMessagePreview(text: string) {
-  const hidden = new Map<string, string>();
-  let code = 0xe000;
-  const hide = (literal: string) => {
-    while (text.includes(String.fromCharCode(code))) code += 1;
-    hidden.set(String.fromCharCode(code), literal.replace(/\s+/g, " ").trim());
-    return String.fromCharCode(code++);
-  };
-  let markdown = replaceComposerContextReferences(text, (reference) => hide(reference.label));
-  for (const { source } of collectAssistantCitations(markdown))
-    markdown = markdown.replace(source, () => hide(assistantCitationsToPlainText(source)));
-  const preview = markdownMinimapPreview(markdown, { escapeHtml: true, singleTilde: false });
-  const line = preview?.replace(/[\uE000-\uF8FF]/g, (token) => hidden.get(token) ?? token);
+  // Preserve typed Markdown except where the timeline renders a callout or a Codex chip.
+  if (
+    GITHUB_ALERT_MARKER.test(text.replace(/^>\s?/, "")) ||
+    text.includes(":codex-") ||
+    text.includes("::artifact-template")
+  ) {
+    return markdownMinimapPreview(text, { escapeHtml: true, singleTilde: false });
+  }
+  const line = assistantCitationsToPlainText(
+    replaceComposerContextReferences(text, (reference) => reference.label),
+  )
+    .replace(/\s+/g, " ")
+    .trim();
   return line ? line.slice(0, splitsSurrogatePair(line, 1_500) ? 1_499 : 1_500) : null;
 }
 
