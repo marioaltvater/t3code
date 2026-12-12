@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- The standalone AppImage identity guard runs synchronously in Node.
 import { extractFile } from "@electron/asar";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";

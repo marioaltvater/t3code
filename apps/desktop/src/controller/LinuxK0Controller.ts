@@ -1,5 +1,5 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Linux hidraw is a local native device boundary; no remote server or native Node addon is involved.
-// @effect-diagnostics globalTimers:off -- Nonblocking hidraw reads and reconnect checks run outside the Effect fiber pool.
+// oxlint-disable effecttsgo/node-builtin-import -- Linux hidraw is a local native device boundary; no remote server or native Node addon is involved.
+// oxlint-disable effecttsgo/global-timers -- Nonblocking hidraw reads and reconnect checks run outside the Effect fiber pool.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeNet from "node:net";

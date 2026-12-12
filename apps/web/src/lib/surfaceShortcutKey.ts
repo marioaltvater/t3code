@@ -2,8 +2,8 @@ type SurfaceKeyEvent = Pick<KeyboardEvent, "key"> &
   Partial<Pick<KeyboardEvent, "code" | "getModifierState">>;
 
 // A sheet may contain the panel itself. Closed keepMounted popups release its shortcuts.
-export function surfaceShortcutBlockedByPopup(): boolean {
-  return document.querySelector(SURFACE_SHORTCUT_BLOCKING_LAYERS) !== null;
+export function surfaceShortcutBlockedByPopup(owner = document): boolean {
+  return owner.querySelector(SURFACE_SHORTCUT_BLOCKING_LAYERS) !== null;
 }
 
 const SURFACE_SHORTCUT_BLOCKING_LAYERS = [

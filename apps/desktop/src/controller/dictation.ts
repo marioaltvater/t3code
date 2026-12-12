@@ -1,5 +1,5 @@
-// @effect-diagnostics globalTimers:off -- Recording deadlines belong to the native controller's callback lifecycle.
-// @effect-diagnostics cryptoRandomUUID:off -- Capture IDs are generated in the native callback adapter, outside Effect services.
+// oxlint-disable effecttsgo/global-timers -- Recording deadlines belong to the native controller's callback lifecycle.
+// oxlint-disable effecttsgo/crypto-random-uuid -- Capture IDs are generated in the native callback adapter, outside Effect services.
 import type { DesktopControllerEvent } from "@t3tools/contracts";
 
 type SessionReply = { session_id?: string; text?: string; duration?: number };

@@ -199,13 +199,12 @@ const make = Effect.gen(function* () {
         reason: "membership_conflict",
         outcomeUnknown: false,
       });
-    const thread = yield* threads
-      .getThreadShell(input.threadId)
-      .pipe(
-        Effect.mapError(
-          () => new SidebarSectionError({ reason: "thread_unavailable", outcomeUnknown: false }),
-        ),
-      );
+    const thread = yield* threads.getThreadShell(input.threadId).pipe(
+      Effect.tapError((error) => Effect.logDebug("Sidebar section operation failed", error._tag)),
+      Effect.mapError(
+        () => new SidebarSectionError({ reason: "thread_unavailable", outcomeUnknown: false }),
+      ),
+    );
     if (
       thread === null ||
       thread.deletedAt !== null ||
@@ -227,6 +226,9 @@ const make = Effect.gen(function* () {
           commandId: CommandId.make(yield* random.uuidV4().pipe(Effect.orDie)),
         })
         .pipe(
+          Effect.tapError((error) =>
+            Effect.logDebug("Sidebar section operation failed", error._tag),
+          ),
           Effect.mapError(
             () => new SidebarSectionError({ reason: "thread_unavailable", outcomeUnknown: true }),
           ),
@@ -245,18 +247,18 @@ const make = Effect.gen(function* () {
       ),
     );
     const after = yield* list(target).pipe(
+      Effect.tapError((error) => Effect.logDebug("Sidebar section operation failed", error._tag)),
       Effect.mapError(
         () => new SidebarSectionError({ reason: "readback_failed", outcomeUnknown: true }),
       ),
     );
     const actual = after.sections.filter((section) => section.threadIds.includes(input.threadId));
-    const pinned = yield* threads
-      .getThreadShell(input.threadId)
-      .pipe(
-        Effect.mapError(
-          () => new SidebarSectionError({ reason: "readback_failed", outcomeUnknown: true }),
-        ),
-      );
+    const pinned = yield* threads.getThreadShell(input.threadId).pipe(
+      Effect.tapError((error) => Effect.logDebug("Sidebar section operation failed", error._tag)),
+      Effect.mapError(
+        () => new SidebarSectionError({ reason: "readback_failed", outcomeUnknown: true }),
+      ),
+    );
     if (
       (input.sectionId === null
         ? actual.length !== 0

@@ -1,6 +1,6 @@
 {
   "name": "@t3tools/desktop",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "private": true,
   "type": "module",
   "main": "dist-electron/boot.cjs",
@@ -41,6 +41,7 @@
     "electron-builder": "26.16.1",
     "gt": "3.0.0-samsara.16",
     "jsdom": "^30.0.1",
+    "tailwindcss": "^4.0.0",
     "vite-plus": "catalog:"
   },
   "productName": "T3 Code Personal"
