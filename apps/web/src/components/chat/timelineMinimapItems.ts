@@ -202,10 +202,15 @@ function markdownMinimapPreview(
 // Quote and chip text is literal, so Markdown sees each as a character the message lacks.
 function userMessagePreview(text: string) {
   const hidden = new Map<string, string>();
+  const reserved = new Set(text.match(/[\uE000-\uF8FF]/g));
+  for (const [, hex, decimal] of text.matchAll(/&#(?:x([0-9a-f]{1,6})|([0-9]{1,7}));/gi)) {
+    reserved.add(String.fromCharCode(hex ? Number.parseInt(hex, 16) : Number(decimal)));
+  }
   let code = 0xe000;
   const hide = (literal: string) => {
-    while (text.includes(String.fromCharCode(code))) code += 1;
-    hidden.set(String.fromCharCode(code), literal.replace(/\s+/g, " ").trim());
+    while (code <= 0xf8ff && reserved.has(String.fromCharCode(code))) code += 1;
+    if (code > 0xf8ff) return literal;
+    hidden.set(String.fromCharCode(code), literal);
     return String.fromCharCode(code++);
   };
   let markdown = replaceComposerContextReferences(text, (reference) => hide(reference.label));
@@ -217,7 +222,10 @@ function userMessagePreview(text: string) {
     markdown.includes("::artifact-template")
       ? markdownMinimapPreview(markdown, { escapeHtml: true, singleTilde: false })
       : markdown.replace(/\s+/g, " ").trim();
-  const line = preview?.replace(/[\uE000-\uF8FF]/g, (token) => hidden.get(token) ?? token);
+  const line = preview
+    ?.replace(/[\uE000-\uF8FF]/g, (token) => hidden.get(token) ?? token)
+    .replace(/\s+/g, " ")
+    .trim();
   return line ? line.slice(0, splitsSurrogatePair(line, 1_500) ? 1_499 : 1_500) : null;
 }
 

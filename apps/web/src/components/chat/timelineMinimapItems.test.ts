@@ -228,6 +228,27 @@ describe("timeline minimap previews", () => {
     );
   });
 
+  it("preserves quote boundaries without expanding numeric entities as citations", () => {
+    const quote = serializeAssistantCitation({
+      version: 1,
+      environmentId: EnvironmentId.make("env-1"),
+      threadId: ThreadId.make("thread-1"),
+      messageId: MessageId.make("assistant-1"),
+      text: " quote ",
+      start: 0,
+      end: 7,
+      prefix: "",
+      suffix: "",
+    });
+    const preview = resolveTimelineMinimapPreview({
+      id: "turn-1",
+      rowIndex: 0,
+      userText: `before${quote}after &#xE000; &#57345; :codex-file-citation{path="/repo/app.ts"}`,
+      assistantText: null,
+    });
+    expect(preview?.userText).toBe("before quote after \uE000 \uE001 app.ts");
+  });
+
   it("runs a tight list item's inline text together, as in a paragraph", () => {
     const preview = resolveTimelineMinimapPreview({
       id: "turn-1",
