@@ -61,6 +61,7 @@ export function ContextChipPopover(props: {
   return (
     <Popover>
       <PopoverTrigger
+        data-slot="context-chip"
         render={
           <ContextChip
             kind={props.kind}

@@ -425,6 +425,38 @@ describe("citation comment dictation", () => {
     expect(onSave).toHaveBeenCalledExactlyOnceWith(transcript);
   });
 
+  it("revokes a queued submission when the editor asks whether to discard", async () => {
+    using _source = setup();
+    useDictation();
+    const onSave = vi.fn(() => true);
+    await using _screen = await mount(undefined, onSave);
+    await typeComment("Draft ");
+    const transcript = Promise.withResolvers<string>();
+    mocks.transcript = transcript.promise;
+    await page.getByRole("button", { name: "Start voice input" }).click();
+    await expect.element(page.getByRole("button", { name: "Stop voice input" })).toBeVisible();
+    await act(async () => {
+      textarea()!.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Enter",
+          ctrlKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+    await vi.waitFor(() => expect(mocks.transcribeCalls).toBe(1));
+    await clickButton("Cancel");
+    await expect.element(page.getByRole("button", { name: "Keep editing" })).toHaveFocus();
+    transcript.resolve("spoken");
+    await vi.waitFor(() => expect(textarea()?.value).toContain("spoken"));
+    expect(onSave).not.toHaveBeenCalled();
+    await expect.element(page.getByRole("button", { name: "Keep editing" })).toHaveFocus();
+    await clickButton("Keep editing");
+    await clickButton("Save");
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps the dictation when the box is clicked away while recording", async () => {
     const onSave = vi.fn(() => true);
     await using _screen = await startDictation(onSave);

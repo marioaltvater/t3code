@@ -8824,11 +8824,11 @@
   "62430a10261a50af": "Resolver hilo",
   "b4ed06cfd051c3f4": "Reactivar hilo",
   "8b6b79702f5776bd": "Cambiar nombre del hilo",
+  "c3f232dde5df8094": "Show all projects",
+  "67e4f470a455ad23": ["Filter by ", ["project"]],
   "662e3aee2fab6995": "Resolución automática",
   "b342eb56e62beedd": "Según los ajustes",
   "8f769eaef1b7d7e8": "Nunca",
-  "c3f232dde5df8094": "Show all projects",
-  "67e4f470a455ad23": ["Filter by ", ["project"]],
   "875235e18aff9e7e": "Archivar hilo",
   "6ac6617c5cc58099": "Falló la generación del título.",
   "9c3335ce1b33fac4": "No se pudo regenerar el título del hilo",
@@ -21948,26 +21948,6 @@
   "ed6d7d499e49f776": ", en curso",
   "e2d530b6975f1016": "Descartar aviso de actualización del proveedor",
   "3cef7762c22f5fb1": "Descartar hasta que cambie el estado del proveedor",
-  "079c938b15263152": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["shown"], " hilo con pull request"],
-        "other": [["shown"], " hilos con pull request"]
-      }
-    ]
-  ],
-  "0d3c18666db35887": ["Acciones del grupo ", ["name"]],
-  "fff4e0dabbb7668d": "Nuevo hilo en el grupo",
-  "e63f39d2dec63ede": "Desfijar grupo",
-  "9f574222c0dc9b59": "Fijar grupo",
-  "d13b02f1d40e3334": "Reabrir grupo",
-  "dd34a9899eea60c4": "Finalizar grupo",
-  "1a6b9a352e22522d": "Reactivar grupo",
-  "4f6d4b853f5e7adc": "Posponer grupo",
-  "9061c9db0c7c9863": "Cambiar nombre del grupo",
-  "67f766e89d72d0c8": "Desagrupar hilos",
   "689aaab6a2ebc383": ["Nuevo hilo (", ["shortcut"], ")"],
   "ec7b0cdfbad3781b": "Búsquedas recientes",
   "864ca44018ff0359": "Borrar historial de búsqueda",

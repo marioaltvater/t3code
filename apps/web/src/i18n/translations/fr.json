@@ -8867,11 +8867,11 @@
   "62430a10261a50af": "Clore le fil",
   "b4ed06cfd051c3f4": "Réveiller le fil",
   "8b6b79702f5776bd": "Renommer le fil",
+  "c3f232dde5df8094": "Show all projects",
+  "67e4f470a455ad23": ["Filter by ", ["project"]],
   "662e3aee2fab6995": "Comportement de la clôture automatique",
   "b342eb56e62beedd": "Suivre les paramètres",
   "8f769eaef1b7d7e8": "Jamais",
-  "c3f232dde5df8094": "Show all projects",
-  "67e4f470a455ad23": ["Filter by ", ["project"]],
   "875235e18aff9e7e": "Archiver le fil",
   "6ac6617c5cc58099": "Échec de la génération du titre.",
   "9c3335ce1b33fac4": "Échec de la régénération du titre du fil",
@@ -22064,26 +22064,6 @@
   "ed6d7d499e49f776": ", en cours",
   "e2d530b6975f1016": "Ignorer l’avis de mise à jour du fournisseur",
   "3cef7762c22f5fb1": "Ignorer jusqu’au prochain changement de statut du fournisseur",
-  "079c938b15263152": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["shown"], " fil avec une pull request"],
-        "other": [["shown"], " fils avec une pull request"]
-      }
-    ]
-  ],
-  "0d3c18666db35887": ["Actions du groupe ", ["name"]],
-  "fff4e0dabbb7668d": "Nouveau fil dans le groupe",
-  "e63f39d2dec63ede": "Désépingler le groupe",
-  "9f574222c0dc9b59": "Épingler le groupe",
-  "d13b02f1d40e3334": "Rouvrir le groupe",
-  "dd34a9899eea60c4": "Clore le groupe",
-  "1a6b9a352e22522d": "Réactiver le groupe",
-  "4f6d4b853f5e7adc": "Mettre le groupe en veille",
-  "9061c9db0c7c9863": "Renommer le groupe",
-  "67f766e89d72d0c8": "Dissocier les fils",
   "689aaab6a2ebc383": ["Nouveau fil (", ["shortcut"], ")"],
   "ec7b0cdfbad3781b": "Recherches récentes",
   "864ca44018ff0359": "Effacer l'historique de recherche",

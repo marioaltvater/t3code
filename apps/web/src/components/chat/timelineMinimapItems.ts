@@ -1,5 +1,6 @@
 import {
   assistantCitationsToPlainText,
+  collectAssistantCitations,
   splitsSurrogatePair,
 } from "@t3tools/shared/assistantCitations";
 import { GITHUB_ALERT_MARKER } from "@t3tools/shared/markdownGithubAlerts";
@@ -198,18 +199,31 @@ function markdownMinimapPreview(
   return compact.length > 0 ? compact : null;
 }
 
+// Quote and chip text is literal, so Markdown sees each as a character the message lacks.
 function userMessagePreview(text: string) {
-  // Preserve typed Markdown except where the timeline renders a callout or a Codex chip.
-  if (
-    GITHUB_ALERT_MARKER.test(text.replace(/^>\s?/, "")) ||
-    text.includes(":codex-") ||
-    text.includes("::artifact-template")
-  ) {
-    return markdownMinimapPreview(text, { escapeHtml: true, singleTilde: false });
+  const hidden = new Map<string, string>();
+  const reserved = new Set(text.match(/[\uE000-\uF8FF]/g));
+  for (const [, hex, decimal] of text.matchAll(/&#(?:x([0-9a-f]{1,6})|([0-9]{1,7}));/gi)) {
+    reserved.add(String.fromCharCode(hex ? Number.parseInt(hex, 16) : Number(decimal)));
   }
-  const line = assistantCitationsToPlainText(
-    replaceComposerContextReferences(text, (reference) => reference.label),
-  )
+  let code = 0xe000;
+  const hide = (literal: string) => {
+    while (code <= 0xf8ff && reserved.has(String.fromCharCode(code))) code += 1;
+    if (code > 0xf8ff) return literal;
+    hidden.set(String.fromCharCode(code), literal);
+    return String.fromCharCode(code++);
+  };
+  let markdown = replaceComposerContextReferences(text, (reference) => hide(reference.label));
+  for (const { source } of collectAssistantCitations(markdown))
+    markdown = markdown.replace(source, () => hide(assistantCitationsToPlainText(source)));
+  const preview =
+    GITHUB_ALERT_MARKER.test(markdown.replace(/^>\s?/, "")) ||
+    markdown.includes(":codex-") ||
+    markdown.includes("::artifact-template")
+      ? markdownMinimapPreview(markdown, { escapeHtml: true, singleTilde: false })
+      : markdown.replace(/\s+/g, " ").trim();
+  const line = preview
+    ?.replace(/[\uE000-\uF8FF]/g, (token) => hidden.get(token) ?? token)
     .replace(/\s+/g, " ")
     .trim();
   return line ? line.slice(0, splitsSurrogatePair(line, 1_500) ? 1_499 : 1_500) : null;

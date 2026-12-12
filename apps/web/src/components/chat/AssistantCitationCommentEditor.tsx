@@ -101,8 +101,17 @@ export function AssistantCitationCommentEditor({
     onVoiceSetupOpenChange?.(setupOpen);
     return () => onVoiceSetupOpenChange?.(false);
   }, [onVoiceSetupOpenChange, setupOpen]);
+  // Asking to discard revokes any Save or Send queued before the transcript arrives.
+  const submissionVersion = useRef(0);
+  const submitAfterDictation = (submit: (text: string) => void) => {
+    const version = submissionVersion.current;
+    speech.submitAfterDictation((text) => {
+      if (mountedRef.current && submissionVersion.current === version) submit(text);
+    });
+  };
   const confirmDiscard = () => {
     if (!assistantCitationCommentChanged(comment, citation.comment)) return false;
+    submissionVersion.current++;
     flushSync(() => setConfirmingDiscard(true));
     keepEditingRef.current?.focus();
     return true;
@@ -123,9 +132,7 @@ export function AssistantCitationCommentEditor({
     finish: (settle) => {
       if (confirmingDiscard) return true;
       if (!speech.blocksSubmission || speech.preparing) return false;
-      speech.submitAfterDictation((text) => {
-        if (mountedRef.current) settle(text);
-      });
+      submitAfterDictation(settle);
       return true;
     },
     cancelDictation: () => speech.cancel(),
@@ -145,7 +152,7 @@ export function AssistantCitationCommentEditor({
       <div className="flex min-h-0 flex-col" inert={confirmingDiscard}>
         <InlineCommentComposer
           disabled={confirmingDiscard}
-          speech={speech}
+          speech={{ ...speech, submitAfterDictation }}
           field={{
             ref: textareaRef,
             value: comment,
