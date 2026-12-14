@@ -1944,7 +1944,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               <span
                 className={cn(
                   "flex shrink-0 items-center transition-opacity",
-                  (!props.isActive || variantAction === "unsettle") &&
+                  variantAction === "unsettle" &&
                     "opacity-40 grayscale group-focus-within/sidebar-row:opacity-100 group-focus-within/sidebar-row:grayscale-0 group-hover/sidebar-row:opacity-100 group-hover/sidebar-row:grayscale-0",
                 )}
               >
